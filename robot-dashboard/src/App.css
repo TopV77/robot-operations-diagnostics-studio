@@ -1,0 +1,187 @@
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #111820;
+  color: #e8edf2;
+}
+
+.dashboard {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 230px;
+  background: #19232e;
+  padding: 32px 24px;
+  border-right: 1px solid #303d49;
+}
+
+.sidebar h2 {
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: #56c7b5;
+}
+
+.sidebar nav {
+  margin-top: 55px;
+}
+
+.sidebar nav p {
+  padding: 12px;
+  color: #aab7c4;
+  cursor: pointer;
+}
+
+.sidebar nav p:first-child {
+  background: #263b45;
+  color: #56c7b5;
+  border-radius: 6px;
+}
+
+.main-content {
+  flex: 1;
+  padding: 40px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #303d49;
+  padding-bottom: 25px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+header p {
+  color: #91a0ae;
+}
+
+header span {
+  color: #56c7b5;
+  border: 1px solid #35675f;
+  padding: 9px 14px;
+  border-radius: 5px;
+}
+
+.overview {
+  margin-top: 35px;
+  padding: 25px;
+  background: #19232e;
+  border: 1px solid #303d49;
+  border-radius: 8px;
+}
+
+.overview h2 {
+  margin-top: 0;
+}
+
+.robot-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #56c7b5;
+  margin-bottom: 25px;
+}
+
+.status-indicator {
+  width: 9px;
+  height: 9px;
+  background: #56c7b5;
+  border-radius: 50%;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.telemetry-card {
+  background: #202d39;
+  border: 1px solid #354451;
+  border-radius: 8px;
+  padding: 22px;
+}
+
+.telemetry-card p {
+  color: #aab7c4;
+  margin-top: 0;
+}
+
+.telemetry-card h3 {
+  font-size: 30px;
+  margin: 18px 0;
+}
+
+.telemetry-card h3 span {
+  font-size: 15px;
+  color: #91a0ae;
+}
+
+.telemetry-card small {
+  color: #91a0ae;
+}
+
+.diagnostic-badge {
+  margin-left: auto;
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.diagnostic-badge.ok {
+  background: #153d32;
+  color: #56c7a5;
+}
+
+.diagnostic-badge.warning {
+  background: #49391c;
+  color: #f0bd55;
+}
+
+.diagnostic-badge.critical {
+  background: #4a2528;
+  color: #ff7777;
+}
+
+.servo-status {
+  margin-bottom: 20px;
+  color: #aab7c4;
+  font-size: 14px;
+}
+
+.faults-panel {
+  margin-top: 25px;
+  padding: 22px;
+  background: #202d39;
+  border: 1px solid #354451;
+  border-radius: 8px;
+}
+
+.faults-panel h2 {
+  margin-top: 0;
+  font-size: 18px;
+}
+
+.fault-item {
+  padding: 12px 15px;
+  margin-top: 10px;
+  background: #3b292b;
+  border-left: 3px solid #ff7777;
+  border-radius: 4px;
+  color: #ff9999;
+  font-size: 13px;
+  font-weight: bold;
+}
