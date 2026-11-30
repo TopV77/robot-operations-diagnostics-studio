@@ -25,7 +25,7 @@ class RobotTelemetryPublisher(Node):
         self.temperature = 35.0
         self.operating_mode = "NORMAL"
         self.heating_coefficient = 1.5
-        self.cooling_coefficient = 0.02
+        self.cooling_coefficient = 0.08
 
         self.service = self.create_service(
             SetBool, "/robot/set_enabled", self.set_enabled

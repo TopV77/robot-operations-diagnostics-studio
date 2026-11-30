@@ -173,8 +173,10 @@ function App() {
     robotEnableService.callService(
       { data: true },
       (response) => {
-        if (!response.success) {
-          console.error('Could not start robot:', response.message)
+        const result = response as { success: boolean; message: string }
+
+        if (!result.success) {
+          console.error('Could not start robot:', result.message)
         }
       },
       (error) => {
@@ -187,8 +189,10 @@ function App() {
     robotEnableService.callService(
       { data: false },
       (response) => {
-        if (!response.success) {
-          console.error('Could not stop robot:', response.message)
+        const result = response as { success: boolean; message: string }
+
+        if (!result.success) {
+          console.error('Could not stop robot:', result.message)
         }
       },
       (error) => {
@@ -201,8 +205,10 @@ function App() {
     servoEnableService.callService(
       { data: true },
       (response) => {
-        if (!response.success) {
-          console.error('Could not enable servo:', response.message)
+        const result = response as { success: boolean; message: string }
+
+        if (!result.success) {
+          console.error('Could not enable servo:', result.message)
         }
       },
       (error) => {
@@ -215,8 +221,10 @@ function App() {
     servoEnableService.callService(
       { data: false },
       (response) => {
-        if (!response.success) {
-          console.error('Could not disable servo:', response.message)
+        const result = response as { success: boolean; message: string }
+
+        if (!result.success) {
+          console.error('Could not disable servo:', result.message)
         }
       },
       (error) => {
