@@ -103,31 +103,6 @@ function App() {
     })
   }
 
-  const activeFaults = []
-
-  if (telemetry.temperature > 48) {
-    activeFaults.push('TEMP_HIGH')
-  }
-
-  if (telemetry.motorCurrent > 3.9) {
-    activeFaults.push('MOTOR_CURRENT_HIGH')
-  }
-
-  if (telemetry.vibration > 0.24) {
-    activeFaults.push('VIBRATION_HIGH')
-  }
-
-  const diagnosticStatus =
-    telemetry.temperature > 55 ||
-      telemetry.motorCurrent > 4.5 ||
-      telemetry.vibration > 0.35
-      ? 'CRITICAL'
-      : telemetry.temperature > 48 ||
-        telemetry.motorCurrent > 3.9 ||
-        telemetry.vibration > 0.24
-        ? 'WARNING'
-        : 'OK'
-
   return (
     <div className="dashboard">
       <aside className="sidebar">
@@ -155,8 +130,8 @@ function App() {
           <div className="robot-status">
             <span className="status-indicator"></span>
             Robot status: {telemetry.state}
-            <span className={`diagnostic-badge ${diagnosticStatus.toLowerCase()}`}>
-              {diagnosticStatus}
+            <span className={`diagnostic-badge ${diagnostics.status.toLowerCase()}`}>
+              {diagnostics.status}
             </span>
           </div>
 
@@ -200,24 +175,25 @@ function App() {
 
             <div className="telemetry-card">
               <p>Vibration</p>
-              <h3>{telemetry.vibration.toFixed(2)} <span>mm/s</span></h3>
+              <h3>{telemetry.vibration.toFixed(2)}</h3>
               <small>Motor vibration</small>
             </div>
           </div>
 
-          <div className="faults-panel">
-            <h2>Active Faults</h2>
-
-            {activeFaults.length === 0 ? (
-              <p>No active faults detected.</p>
+          <section>
+            <h2>Diagnostics</h2>
+            <p>Status: {diagnostics.status}</p>
+            <h3>Active faults</h3>
+            {diagnostics.faults.length === 0 ? (
+              <p>No active faults</p>
             ) : (
-              activeFaults.map((fault) => (
-                <div className="fault-item" key={fault}>
-                  {fault}
-                </div>
-              ))
+              <ul>
+                {diagnostics.faults.map((fault) => (
+                  <li key={fault}>{fault}</li>
+                ))}
+              </ul>
             )}
-          </div>
+          </section>
 
           <button
             onClick={() => setTelemetry({
