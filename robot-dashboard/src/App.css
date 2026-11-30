@@ -73,15 +73,36 @@ header span {
   border-radius: 5px;
 }
 
-.overview {
+.page-panel {
   margin-top: 35px;
   padding: 25px;
   background: #19232e;
   border: 1px solid #303d49;
   border-radius: 8px;
 }
+.sidebar nav button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 
-.overview h2 {
+.sidebar nav button:hover {
+  background: #303d49;
+}
+
+.sidebar nav button.active {
+  background: #303d49;
+  font-weight: 600;
+}
+
+.page-panel h2 {
   margin-top: 0;
 }
 
@@ -154,6 +175,10 @@ header span {
 .diagnostic-badge.critical {
   background: #4a2528;
   color: #ff7777;
+}
+
+.diagnostics-card {
+  margin-top: 18px;
 }
 
 .servo-status {

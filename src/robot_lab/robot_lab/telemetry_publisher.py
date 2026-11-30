@@ -1,4 +1,3 @@
-from email.mime import message
 import json
 import rclpy
 from rclpy.node import Node
@@ -11,8 +10,6 @@ class RobotTelemetryPublisher(Node):
 
     def __init__(self):
         super().__init__("robot_telemetry_publisher")
-
-        self.publisher = self.create_publisher(String, "/robot/telemetry", 10)
 
         self.publisher = self.create_publisher(String, "/robot/telemetry", 10)
 
