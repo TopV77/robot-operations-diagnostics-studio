@@ -210,3 +210,158 @@ header span {
   font-size: 13px;
   font-weight: bold;
 }
+
+.diagnostic-small-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.diagnostic-small-charts > section,
+.page-panel > section:has(.diagnostic-chart-with-load) {
+  min-width: 0;
+  padding: 18px;
+  background: #192633;
+  border: 1px solid #304457;
+  border-radius: 12px;
+}
+
+.page-panel > section:has(.diagnostic-chart-with-load) {
+  margin-bottom: 14px;
+}
+
+.page-panel .diagnostic-small-charts h3,
+.page-panel > section:has(.diagnostic-chart-with-load) h3 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+/* Chart + load strip */
+.diagnostic-chart-with-load {
+  width: 100%;
+  min-width: 0;
+}
+
+.diagnostic-chart-with-load .load-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.diagnostic-chart-with-load .load-strip-label {
+  flex: 0 0 42px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.diagnostic-chart-with-load .load-strip {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 2.5px;
+  margin-left: 20px;
+  margin-right: 8px;
+}
+
+.load-strip-segment {
+  flex: 1;
+  min-width: 1px;
+}
+
+.load-idle {
+  background: #56b878;
+}
+
+.load-normal {
+  background: #4598e6;
+}
+
+.load-heavy {
+  background: #ff9f35;
+}
+
+@media (max-width: 700px) {
+  .diagnostic-small-charts {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fault-history-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid #304457;
+  border-radius: 12px;
+  background: #192633;
+  font-size: 15px;
+  color: #e8edf2;
+}
+
+.fault-history-table th,
+.fault-history-table td {
+  padding: 12px 18px;
+  text-align: left;
+  border-bottom: 1px solid #304457;
+}
+
+.fault-history-table thead th {
+  background: #202f3e;
+  color: #f1f5f9;
+  font-weight: 600;
+}
+
+.fault-history-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.fault-history-table tbody tr:hover {
+  background: #223342;
+}
+
+.fault-history-table tbody th {
+  background: #1c2a38;
+  color: #91a0ae;
+  font-size: 17px;
+  font-weight: 600;
+  color: #aab7c4;
+}
+
+.fault-history-table .diagnostic-badge {
+  display: inline-block;
+  margin-left: 0;
+}
+
+.fault-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  vertical-align: middle;
+}
+
+.fault-status.ok {
+  color: #56c7a5;
+  background: #153d32;
+}
+
+.fault-status.warning {
+  color: #f0bd55;
+  background: #49391c;
+}
+
+.fault-status.critical {
+  color: #ff7777;
+  background: #4a2528;
+}
+
+.fault-status-icon svg {
+  display: block;
+}

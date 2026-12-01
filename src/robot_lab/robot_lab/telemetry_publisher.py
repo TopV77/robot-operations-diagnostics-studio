@@ -60,43 +60,40 @@ class RobotTelemetryPublisher(Node):
         response.message = "Robot enabled" if request.data else "Robot stopped"
 
         self.get_logger().info(response.message)
-
         return response
 
     def publish_telemetry(self):
         t = self.counter
-
         load = 0.0
 
         if self.robot_enabled and self.servo_enabled:
-
             if self.operating_mode == "NORMAL":
                 load = 0.5
-
             elif self.operating_mode == "HEAVY":
                 load = 0.9
 
             current = 1.0 + (4.1 * load)
             vibration = 0.05 + (0.38 * load)
 
+            if self.operating_mode == "NORMAL" and 12 <= (t % 40) < 18:
+                vibration = 0.30
+
         else:
             current = 0.0
             vibration = 0.0
 
         heat_generated = self.heating_coefficient * load
-
         heat_dissipated = self.cooling_coefficient * (
             self.temperature - self.ambient_temperature
         )
 
         self.temperature += heat_generated - heat_dissipated
-
         self.temperature = max(self.temperature, self.ambient_temperature)
-
         self.temperature = min(self.temperature, 100.0)
 
         telemetry = {
             "robot_id": "robot_01",
+            "load_mode": self.operating_mode,
             "state": "RUNNING" if self.robot_enabled else "STOPPED",
             "temperature": round(self.temperature, 2),
             "motor_current": round(current, 2),
@@ -107,10 +104,7 @@ class RobotTelemetryPublisher(Node):
 
         message = String()
         message.data = json.dumps(telemetry)
-
         self.publisher.publish(message)
-
-        self.get_logger().info(message.data)
 
         readable_time = datetime.now().astimezone().isoformat(timespec="milliseconds")
         self.get_logger().info(f"{readable_time} | {message.data}")
