@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import * as ROSLIB from 'roslib'
 import { ros, robotEnableService, servoEnableService } from './ros'
-import { Area, ComposedChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 'recharts'
+import { Area, ComposedChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, ReferenceLine, Tooltip } from 'recharts'
 import { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"
 import './App.css'
 
@@ -35,6 +35,138 @@ interface DiagnosticHistoryEntry {
   faultDuration: number | null
 }
 
+interface AlertThresholds {
+  temperature: number
+  motorCurrent: number
+  vibration: number
+}
+
+const DEFAULT_ALERT_THRESHOLDS: AlertThresholds = {
+  temperature: 70,
+  motorCurrent: 4.5,
+  vibration: 0.3,
+}
+
+interface GaugeCardProps {
+  title: string
+  description: string
+  value: number
+  unit: string
+  max: number
+  decimals: number
+}
+
+function GaugeCard({
+  title,
+  description,
+  value,
+  unit,
+  max,
+  decimals,
+}: GaugeCardProps) {
+  const safeValue = Number.isFinite(value)
+    ? Math.max(0, Math.min(value, max))
+    : 0
+
+  const progress = (safeValue / max) * 100
+  const markerRotation = progress * 1.8
+  const gradientId = `gauge-gradient-${title
+    .toLowerCase()
+    .replace(/\s+/g, '-')}`
+
+  return (
+    <article className="metric-gauge-card">
+      <h3>{title}</h3>
+      <p className="metric-gauge-description">{description}</p>
+
+      <svg
+        className="metric-gauge"
+        viewBox="0 0 200 160"
+        role="img"
+        aria-label={`${title}: ${value.toFixed(decimals)} ${unit}, scale from 0 to ${max} ${unit}`}
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#56c878" />
+            <stop offset="55%" stopColor="#d4d85a" />
+            <stop offset="78%" stopColor="#f3a43b" />
+            <stop offset="100%" stopColor="#ef6868" />
+          </linearGradient>
+        </defs>
+
+        <path
+          className="metric-gauge-track"
+          d="M 20 118 A 80 80 0 0 1 180 118"
+        />
+
+        <path
+          className="metric-gauge-progress"
+          d="M 20 118 A 80 80 0 0 1 180 118"
+          pathLength="100"
+          stroke={`url(#${gradientId})`}
+          style={{ strokeDasharray: `${progress} 100` }}
+        />
+
+        <g
+          className="metric-gauge-marker-group"
+          style={{ transform: `rotate(${markerRotation}deg)` }}
+        >
+          <line
+            className="metric-gauge-marker-outline"
+            x1="30"
+            y1="118"
+            x2="10"
+            y2="118"
+          />
+          <line
+            className="metric-gauge-marker"
+            x1="30"
+            y1="118"
+            x2="10"
+            y2="118"
+          />
+        </g>
+
+        <text
+          className="metric-gauge-value"
+          x="100"
+          y="100"
+          textAnchor="middle"
+        >
+          {value.toFixed(decimals)}
+        </text>
+
+        <text
+          className="metric-gauge-unit"
+          x="100"
+          y="123"
+          textAnchor="middle"
+        >
+          {unit}
+        </text>
+
+        <text
+          className="metric-gauge-limit"
+          x="20"
+          y="151"
+          textAnchor="start"
+        >
+          0
+        </text>
+
+        <text
+          className="metric-gauge-limit"
+          x="180"
+          y="151"
+          textAnchor="end"
+        >
+          {max}
+        </text>
+      </svg>
+    </article>
+  )
+}
+
 function App() {
   const [telemetry, setTelemetry] = useState<Telemetry>({
     temperature: 42.0,
@@ -49,6 +181,8 @@ function App() {
   const [telemetryIsStale, setTelemetryIsStale] = useState(false)
 
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryHistoryEntry[]>([])
+
+  const [telemetryRangeMinutes, setTelemetryRangeMinutes] = useState(5)
 
   const [diagnostics, setDiagnostics] = useState<Diagnostics>({
     status: 'WAITING',
@@ -73,9 +207,82 @@ function App() {
       timestampMs: new Date(entry.timestamp).getTime(),
     }))
 
+  const telemetryRangeEnd = telemetryHistory.length > 0
+    ? chartWindowEnd
+    : Date.now()
+
+  const telemetryRangeStart =
+    telemetryRangeEnd - telemetryRangeMinutes * 60 * 1000
+
+  const telemetryRangeData = telemetryHistory
+    .filter((entry) => {
+      const timestamp = new Date(entry.timestamp).getTime()
+      return timestamp >= telemetryRangeStart && timestamp <= telemetryRangeEnd
+    })
+    .map((entry) => ({
+      ...entry,
+      timestampMs: new Date(entry.timestamp).getTime(),
+    }))
+
+  const latestLoadMode = telemetryHistory.length > 0
+    ? telemetryHistory[telemetryHistory.length - 1].loadMode
+    : 'WAITING'
+
   const [temperatureChartWidth, setTemperatureChartWidth] = useState(0)
   const [currentChartWidth, setCurrentChartWidth] = useState(0)
   const [vibrationChartWidth, setVibrationChartWidth] = useState(0)
+  const [alertThresholds, setAlertThresholds] = useState<AlertThresholds>(() => {
+    try {
+      const savedSettings = localStorage.getItem('robot-dashboard-alert-thresholds')
+
+      if (savedSettings) {
+        return {
+          ...DEFAULT_ALERT_THRESHOLDS,
+          ...JSON.parse(savedSettings),
+        }
+      }
+    } catch {
+      // If saved data is unreadable, use the defaults below.
+    }
+
+    return DEFAULT_ALERT_THRESHOLDS
+  })
+
+  const telemetryMetrics = [
+    {
+      title: 'Temperature',
+      value: telemetry.temperature,
+      unit: '°C',
+      decimals: 1,
+      axisDecimals: 0,
+      warningAt: alertThresholds.temperature,
+      dataKey: 'temperature',
+      max: 100,
+      color: '#ff765e',
+    },
+    {
+      title: 'Motor current',
+      value: telemetry.motorCurrent,
+      unit: 'A',
+      decimals: 2,
+      axisDecimals: 1,
+      warningAt: alertThresholds.motorCurrent,
+      dataKey: 'motorCurrent',
+      max: 14,
+      color: '#457b9d',
+    },
+    {
+      title: 'Vibration',
+      value: telemetry.vibration,
+      unit: 'mm/s',
+      decimals: 3,
+      axisDecimals: 1,
+      warningAt: alertThresholds.vibration,
+      dataKey: 'vibration',
+      max: 5,
+      color: '#6a994e',
+    },
+  ]
 
   const activeFaults = useRef<Map<string, string>>(new Map())
 
@@ -190,6 +397,12 @@ function App() {
     return () => clearTimeout(timer)
   }, [lastTelemetryUpdate])
 
+  useEffect(() => {
+    localStorage.setItem(
+      'robot-dashboard-alert-thresholds',
+      JSON.stringify(alertThresholds)
+    )
+  }, [alertThresholds])
 
   const startRobot = () => {
     robotEnableService.callService(
@@ -322,23 +535,33 @@ function App() {
               </button>
             </div>
 
-            <div className="telemetry-grid">
-              <div className="telemetry-card">
-                <p>Temperature</p>
-                <h3>{telemetry.temperature.toFixed(1)} <span>°C</span></h3>
-                <small>Motor temperature</small>
-              </div>
+            <div className="overview-gauge-grid">
+              <GaugeCard
+                title="Temperature"
+                description="Motor temperature"
+                value={telemetry.temperature}
+                unit="°C"
+                max={100}
+                decimals={1}
+              />
 
-              <div className="telemetry-card">
-                <p>Motor Current</p>
-                <h3>{telemetry.motorCurrent.toFixed(1)} <span>A</span></h3>
-                <small>Current consumption</small>
-              </div>
+              <GaugeCard
+                title="Motor Current"
+                description="Current consumption"
+                value={telemetry.motorCurrent}
+                unit="A"
+                max={14}
+                decimals={1}
+              />
 
-              <div className="telemetry-card">
-                <p>Vibration</p>
-                <h3>{telemetry.vibration.toFixed(2)} <span>mm/s</span></h3>                <small>Motor vibration</small>
-              </div>
+              <GaugeCard
+                title="Vibration"
+                description="Motor vibration"
+                value={telemetry.vibration}
+                unit="mm/s"
+                max={5}
+                decimals={2}
+              />
             </div>
 
             <div className="telemetry-card diagnostics-card">
@@ -1023,64 +1246,247 @@ function App() {
         )}
 
         {activePage === 'Telemetry' && (
-          <section className="page-panel">
+          <section className="page-panel telemetry-page">
             <h2>Telemetry</h2>
 
-            <p>
-              Last update:{' '}
-              {lastTelemetryUpdate
-                ? lastTelemetryUpdate.toLocaleTimeString()
-                : 'Waiting for telemetry'}
-            </p>
-
-            {telemetryIsStale && (
-              <p role="alert">
-                Telemetry is stale - no update received in the last 5 seconds.
-              </p>
-            )}
-
-            {telemetry ? (
-              <div className="telemetry-grid">
-                <article>
-                  <h3>Temperature</h3>
-                  <p>{telemetry.temperature.toFixed(1)} °C</p>
-                </article>
-
-                <article>
-                  <h3>Motor current</h3>
-                  <p>{telemetry.motorCurrent.toFixed(2)} A</p>
-                </article>
-
-                <article>
-                  <h3>Vibration</h3>
-                  <p>{telemetry.vibration.toFixed(3)} mm/s</p>
-                </article>
-
-                <article>
-                  <h3>Robot state</h3>
-                  <p>{telemetry.state}</p>
-                </article>
-
-                <article>
-                  <h3>Servo state</h3>
-                  <p>{telemetry.servoState}</p>
-                </article>
+            <div className="telemetry-page-status">
+              <div>
+                <span
+                  className={`telemetry-live-dot ${lastTelemetryUpdate && !telemetryIsStale
+                    ? 'is-live'
+                    : 'is-stale'
+                    }`}
+                />
+                <strong>
+                  {lastTelemetryUpdate === null
+                    ? 'WAITING'
+                    : telemetryIsStale
+                      ? 'STALE'
+                      : 'LIVE'}
+                </strong>
+                <span className="telemetry-last-update">
+                  {lastTelemetryUpdate
+                    ? `Last update ${lastTelemetryUpdate.toLocaleTimeString()}`
+                    : 'Waiting for telemetry from ROS'}
+                </span>
               </div>
-            ) : (
-              <p>Waiting for telemetry from ROS...</p>
-            )}
-          </section>
-        )
-        }
 
-        {
-          activePage === 'Settings' && (
-            <section className="page-panel">
-              <h2>Settings</h2>
-              <p>Robot and diagnostic settings will go here.</p>
-            </section>
-          )
-        }
+              <div className="telemetry-range-control" aria-label="Chart time range">
+                {[1, 5, 20].map((minutes) => (
+                  <button
+                    key={minutes}
+                    className={
+                      telemetryRangeMinutes === minutes ? 'active' : ''
+                    }
+                    onClick={() => setTelemetryRangeMinutes(minutes)}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="telemetry-metric-grid">
+              {telemetryMetrics.map((metric) => {
+                const isWarning = metric.value >= metric.warningAt
+
+                return (
+                  <article
+                    className={`telemetry-metric-card ${isWarning ? 'is-warning' : ''
+                      }`}
+                    key={metric.title}
+                  >
+                    <div className="telemetry-metric-heading">
+                      <h3>{metric.title}</h3>
+                      <span className={isWarning ? 'metric-warning' : 'metric-normal'}>
+                        {isWarning ? 'WARNING' : 'NORMAL'}
+                      </span>
+                    </div>
+
+                    <p className="telemetry-metric-value">
+                      {metric.value.toFixed(metric.decimals)}
+                      <span>{metric.unit}</span>
+                    </p>
+
+                    <p className="telemetry-threshold">
+                      Warning at {metric.warningAt} {metric.unit}
+                    </p>
+
+                    <div className="telemetry-chart">
+                      <ResponsiveContainer width="100%" height={190}>
+                        <ComposedChart
+                          data={telemetryRangeData}
+                          margin={{ top: 12, right: 12, bottom: 4, left: 4 }}
+                        >
+                          <CartesianGrid
+                            stroke="#344452"
+                            strokeDasharray="3 3"
+                            vertical={false}
+                          />
+
+                          <XAxis
+                            dataKey="timestampMs"
+                            type="number"
+                            domain={[telemetryRangeStart, telemetryRangeEnd]}
+                            scale="time"
+                            tickCount={4}
+                            minTickGap={24}
+                            tickFormatter={(value) =>
+                              new Date(Number(value)).toLocaleTimeString([], {
+                                minute: '2-digit',
+                                second: '2-digit',
+                              })
+                            }
+                          />
+
+                          <YAxis
+                            type="number"
+                            domain={[0, metric.max]}
+                            tickCount={5}
+                            width={58}
+                            unit={metric.unit}
+                            tickFormatter={(value) =>
+                              Number(value).toFixed(metric.axisDecimals)
+                            }
+                          />
+
+                          <Tooltip
+                            labelFormatter={(value) =>
+                              new Date(Number(value)).toLocaleTimeString()
+                            }
+                            formatter={(value) => [
+                              `${Number(value).toFixed(metric.decimals)} ${metric.unit}`,
+                              metric.title,
+                            ]}
+                            contentStyle={{
+                              background: '#111820',
+                              border: '1px solid #526271',
+                              borderRadius: '6px',
+                              color: '#e8edf2',
+                            }}
+                          />
+
+                          <ReferenceLine
+                            y={metric.warningAt}
+                            stroke="#f0bd55"
+                            strokeDasharray="5 4"
+                            strokeWidth={2}
+                          />
+
+                          <Area
+                            type="monotone"
+                            dataKey={metric.dataKey}
+                            stroke={metric.color}
+                            fill={metric.color}
+                            fillOpacity={0.14}
+                            strokeWidth={2}
+                            isAnimationActive={false}
+                          />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+
+            <div className="telemetry-state-grid">
+              <article className="telemetry-state-card">
+                <span>Robot state</span>
+                <strong>{telemetry.state}</strong>
+              </article>
+
+              <article className="telemetry-state-card">
+                <span>Servo state</span>
+                <strong>{telemetry.servoState}</strong>
+              </article>
+
+              <article className="telemetry-state-card">
+                <span>Load mode</span>
+                <strong>{latestLoadMode}</strong>
+              </article>
+            </div>
+          </section>
+        )}
+
+        {activePage === 'Settings' && (
+          <section className="page-panel">
+            <h2>Settings</h2>
+            <p>Set the warning levels shown in this dashboard.</p>
+
+            <div className="settings-list">
+              <label className="setting-row">
+                <span>
+                  <strong>Temperature warning</strong>
+                  <small>Temperature in degrees Celsius</small>
+                </span>
+                <span className="setting-input">
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={alertThresholds.temperature}
+                    onChange={(event) =>
+                      setAlertThresholds({
+                        ...alertThresholds,
+                        temperature: Number(event.target.value),
+                      })
+                    }
+                  />
+                  °C
+                </span>
+              </label>
+
+              <label className="setting-row">
+                <span>
+                  <strong>Motor current warning</strong>
+                  <small>Current in amperes</small>
+                </span>
+                <span className="setting-input">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={alertThresholds.motorCurrent}
+                    onChange={(event) =>
+                      setAlertThresholds({
+                        ...alertThresholds,
+                        motorCurrent: Number(event.target.value),
+                      })
+                    }
+                  />
+                  A
+                </span>
+              </label>
+
+              <label className="setting-row">
+                <span>
+                  <strong>Vibration warning</strong>
+                  <small>Vibration level in mm/s</small>
+                </span>
+                <span className="setting-input">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={alertThresholds.vibration}
+                    onChange={(event) =>
+                      setAlertThresholds({
+                        ...alertThresholds,
+                        vibration: Number(event.target.value),
+                      })
+                    }
+                  />
+                  mm/s
+                </span>
+              </label>
+            </div>
+
+            <p className="settings-saved" role="status">
+              Settings are saved automatically in this browser.
+            </p>
+          </section>
+        )}
       </main >
     </div >
   )
