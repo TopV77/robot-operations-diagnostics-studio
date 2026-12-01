@@ -1,0 +1,1110 @@
+[1mdiff --git a/robot-dashboard/package-lock.json b/robot-dashboard/package-lock.json[m
+[1mindex c8cfa17..729b116 100644[m
+[1m--- a/robot-dashboard/package-lock.json[m
+[1m+++ b/robot-dashboard/package-lock.json[m
+[36m@@ -8,6 +8,7 @@[m
+       "name": "robot-dashboard",[m
+       "version": "0.0.0",[m
+       "dependencies": {[m
+[32m+[m[32m        "lucide-react": "^1.87.0",[m
+         "react": "^19.3.1",[m
+         "react-dom": "^19.3.1",[m
+         "recharts": "^3.11.3",[m
+[36m@@ -3117,6 +3118,21 @@[m
+         "yallist": "^3.0.2"[m
+       }[m
+     },[m
+[32m+[m[32m    "node_modules/lucide-react": {[m
+[32m+[m[32m      "version": "1.87.0",[m
+[32m+[m[32m      "resolved": "https://registry.npmjs.org/lucide-react/-/lucide-react-1.87.0.tgz",[m
+[32m+[m[32m      "integrity": "sha512-SknCZh7z3kMrElgPqccejETuS8GQwm69UoISu9XyeyXZIXdVUmrBukvbfAsy81JwrrojoiyZmnYRo/uzABIpFw==",[m
+[32m+[m[32m      "license": "ISC",[m
+[32m+[m[32m      "peerDependencies": {[m
+[32m+[m[32m        "@types/react": "*",[m
+[32m+[m[32m        "react": "^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0"[m
+[32m+[m[32m      },[m
+[32m+[m[32m      "peerDependenciesMeta": {[m
+[32m+[m[32m        "@types/react": {[m
+[32m+[m[32m          "optional": true[m
+[32m+[m[32m        }[m
+[32m+[m[32m      }[m
+[32m+[m[32m    },[m
+     "node_modules/minimatch": {[m
+       "version": "11.0.9",[m
+       "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.9.tgz",[m
+[1mdiff --git a/robot-dashboard/package.json b/robot-dashboard/package.json[m
+[1mindex a55673c..b401fd2 100644[m
+[1m--- a/robot-dashboard/package.json[m
+[1m+++ b/robot-dashboard/package.json[m
+[36m@@ -10,6 +10,7 @@[m
+     "preview": "vite preview"[m
+   },[m
+   "dependencies": {[m
+[32m+[m[32m    "lucide-react": "^1.87.0",[m
+     "react": "^19.3.1",[m
+     "react-dom": "^19.3.1",[m
+     "recharts": "^3.11.3",[m
+[1mdiff --git a/robot-dashboard/src/App.css b/robot-dashboard/src/App.css[m
+[1mindex f919a0a..50952ab 100644[m
+[1m--- a/robot-dashboard/src/App.css[m
+[1m+++ b/robot-dashboard/src/App.css[m
+[36m@@ -209,4 +209,159 @@[m [mheader span {[m
+   color: #ff9999;[m
+   font-size: 13px;[m
+   font-weight: bold;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.diagnostic-small-charts {[m
+[32m+[m[32m  display: grid;[m
+[32m+[m[32m  grid-template-columns: repeat(2, minmax(0, 1fr));[m
+[32m+[m[32m  gap: 18px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.diagnostic-small-charts > section,[m
+[32m+[m[32m.page-panel > section:has(.diagnostic-chart-with-load) {[m
+[32m+[m[32m  min-width: 0;[m
+[32m+[m[32m  padding: 18px;[m
+[32m+[m[32m  background: #192633;[m
+[32m+[m[32m  border: 1px solid #304457;[m
+[32m+[m[32m  border-radius: 12px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.page-panel > section:has(.diagnostic-chart-with-load) {[m
+[32m+[m[32m  margin-bottom: 14px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.page-panel .diagnostic-small-charts h3,[m
+[32m+[m[32m.page-panel > section:has(.diagnostic-chart-with-load) h3 {[m
+[32m+[m[32m  margin: 0 0 10px;[m
+[32m+[m[32m  font-size: 18px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m/* Chart + load strip */[m
+[32m+[m[32m.diagnostic-chart-with-load {[m
+[32m+[m[32m  width: 100%;[m
+[32m+[m[32m  min-width: 0;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.diagnostic-chart-with-load .load-strip-row {[m
+[32m+[m[32m  display: flex;[m
+[32m+[m[32m  align-items: center;[m
+[32m+[m[32m  gap: 10px;[m
+[32m+[m[32m  margin-top: 8px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.diagnostic-chart-with-load .load-strip-label {[m
+[32m+[m[32m  flex: 0 0 42px;[m
+[32m+[m[32m  text-align: right;[m
+[32m+[m[32m  font-size: 14px;[m
+[32m+[m[32m  font-weight: 600;[m
+[32m+[m[32m  color: #f1f5f9;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.diagnostic-chart-with-load .load-strip {[m
+[32m+[m[32m  flex: 1;[m
+[32m+[m[32m  min-width: 0;[m
+[32m+[m[32m  height: 10px;[m
+[32m+[m[32m  display: flex;[m
+[32m+[m[32m  overflow: hidden;[m
+[32m+[m[32m  border-radius: 2.5px;[m
+[32m+[m[32m  margin-left: 20px;[m
+[32m+[m[32m  margin-right: 8px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.load-strip-segment {[m
+[32m+[m[32m  flex: 1;[m
+[32m+[m[32m  min-width: 1px;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.load-idle {[m
+[32m+[m[32m  background: #56b878;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.load-normal {[m
+[32m+[m[32m  background: #4598e6;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.load-heavy {[m
+[32m+[m[32m  background: #ff9f35;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m@media (max-width: 700px) {[m
+[32m+[m[32m  .diagnostic-small-charts {[m
+[32m+[m[32m    grid-template-columns: 1fr;[m
+[32m+[m[32m  }[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table {[m
+[32m+[m[32m  width: 100%;[m
+[32m+[m[32m  border-collapse: separate;[m
+[32m+[m[32m  border-spacing: 0;[m
+[32m+[m[32m  overflow: hidden;[m
+[32m+[m[32m  border: 1px solid #304457;[m
+[32m+[m[32m  border-radius: 12px;[m
+[32m+[m[32m  background: #192633;[m
+[32m+[m[32m  font-size: 15px;[m
+[32m+[m[32m  color: #e8edf2;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table th,[m
+[32m+[m[32m.fault-history-table td {[m
+[32m+[m[32m  padding: 12px 18px;[m
+[32m+[m[32m  text-align: left;[m
+[32m+[m[32m  border-bottom: 1px solid #304457;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table thead th {[m
+[32m+[m[32m  background: #202f3e;[m
+[32m+[m[32m  color: #f1f5f9;[m
+[32m+[m[32m  font-weight: 600;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table tbody tr:last-child td {[m
+[32m+[m[32m  border-bottom: none;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table tbody tr:hover {[m
+[32m+[m[32m  background: #223342;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table tbody th {[m
+[32m+[m[32m  background: #1c2a38;[m
+[32m+[m[32m  color: #91a0ae;[m
+[32m+[m[32m  font-size: 17px;[m
+[32m+[m[32m  font-weight: 600;[m
+[32m+[m[32m  color: #aab7c4;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-history-table .diagnostic-badge {[m
+[32m+[m[32m  display: inline-block;[m
+[32m+[m[32m  margin-left: 0;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-status {[m
+[32m+[m[32m  display: inline-flex;[m
+[32m+[m[32m  align-items: center;[m
+[32m+[m[32m  justify-content: center;[m
+[32m+[m[32m  gap: 8px;[m
+[32m+[m[32m  padding: 6px 12px;[m
+[32m+[m[32m  border-radius: 8px;[m
+[32m+[m[32m  vertical-align: middle;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-status.ok {[m
+[32m+[m[32m  color: #56c7a5;[m
+[32m+[m[32m  background: #153d32;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-status.warning {[m
+[32m+[m[32m  color: #f0bd55;[m
+[32m+[m[32m  background: #49391c;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-status.critical {[m
+[32m+[m[32m  color: #ff7777;[m
+[32m+[m[32m  background: #4a2528;[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m.fault-status-icon svg {[m
+[32m+[m[32m  display: block;[m
+ }[m
+\ No newline at end of file[m
+[1mdiff --git a/robot-dashboard/src/App.tsx b/robot-dashboard/src/App.tsx[m
+[1mindex ee81588..ec1b2e6 100644[m
+[1m--- a/robot-dashboard/src/App.tsx[m
+[1m+++ b/robot-dashboard/src/App.tsx[m
+[36m@@ -1,7 +1,9 @@[m
+[32m+[m[32mimport { Fragment } from 'react'[m
+ import { useEffect, useRef, useState } from 'react'[m
+ import * as ROSLIB from 'roslib'[m
+ import { ros, robotEnableService, servoEnableService } from './ros'[m
+[31m-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'[m
+[32m+[m[32mimport { Area, ComposedChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer } from 'recharts'[m
+[32m+[m[32mimport { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"[m
+ import './App.css'[m
+ [m
+ interface Telemetry {[m
+[36m@@ -12,6 +14,15 @@[m [minterface Telemetry {[m
+   servoState: 'ON' | 'OFF'[m
+ }[m
+ [m
+[32m+[m[32minterface TelemetryHistoryEntry {[m
+[32m+[m[32m  timestamp: string[m
+[32m+[m[32m  temperature: number[m
+[32m+[m[32m  motorCurrent: number[m
+[32m+[m[32m  vibration: number[m
+[32m+[m[32m  loadMode: string[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m
+ interface Diagnostics {[m
+   status: string[m
+   faults: string[][m
+[36m@@ -24,13 +35,6 @@[m [minterface DiagnosticHistoryEntry {[m
+   faultDuration: number | null[m
+ }[m
+ [m
+[31m-interface TelemetryHistoryEntry {[m
+[31m-  timestamp: string[m
+[31m-  temperature: number[m
+[31m-  motorCurrent: number[m
+[31m-  vibration: number[m
+[31m-}[m
+[31m-[m
+ function App() {[m
+   const [telemetry, setTelemetry] = useState<Telemetry>({[m
+     temperature: 42.0,[m
+[36m@@ -55,6 +59,24 @@[m [mfunction App() {[m
+ [m
+   const [diagnosticHistory, setDiagnosticHistory] = useState<DiagnosticHistoryEntry[]>([])[m
+ [m
+[32m+[m[32m  const chartWindowEnd = telemetryHistory.length[m
+[32m+[m[32m    ? new Date(telemetryHistory[telemetryHistory.length - 1].timestamp).getTime()[m
+[32m+[m[32m    : 0[m
+[32m+[m
+[32m+[m[32m  const chartData = telemetryHistory[m
+[32m+[m[32m    .filter((entry) => {[m
+[32m+[m[32m      const timestamp = new Date(entry.timestamp).getTime()[m
+[32m+[m[32m      return chartWindowEnd - timestamp <= 100 * 1000[m
+[32m+[m[32m    })[m
+[32m+[m[32m    .map((entry) => ({[m
+[32m+[m[32m      ...entry,[m
+[32m+[m[32m      timestampMs: new Date(entry.timestamp).getTime(),[m
+[32m+[m[32m    }))[m
+[32m+[m
+[32m+[m[32m  const [temperatureChartWidth, setTemperatureChartWidth] = useState(0)[m
+[32m+[m[32m  const [currentChartWidth, setCurrentChartWidth] = useState(0)[m
+[32m+[m[32m  const [vibrationChartWidth, setVibrationChartWidth] = useState(0)[m
+[32m+[m
+   const activeFaults = useRef<Map<string, string>>(new Map())[m
+ [m
+   useEffect(() => {[m
+[36m@@ -82,13 +104,13 @@[m [mfunction App() {[m
+ [m
+       setTelemetryHistory((history) => [[m
+         ...history.filter([m
+[31m-          (entry) => now.getTime() - new Date(entry.timestamp).getTime() < 15 * 60 * 1000[m
+[31m-        ),[m
+[32m+[m[32m          (entry) => now.getTime() - new Date(entry.timestamp).getTime() < 20 * 60 * 1000),[m
+         {[m
+           timestamp: now.toISOString(),[m
+           temperature: data.temperature,[m
+           motorCurrent: data.motor_current,[m
+           vibration: data.vibration,[m
+[32m+[m[32m          loadMode: data.load_mode,[m
+         },[m
+       ])[m
+     })[m
+[36m@@ -315,8 +337,7 @@[m [mfunction App() {[m
+ [m
+               <div className="telemetry-card">[m
+                 <p>Vibration</p>[m
+[31m-                <h3>{telemetry.vibration.toFixed(2)}</h3>[m
+[31m-                <small>Motor vibration</small>[m
+[32m+[m[32m                <h3>{telemetry.vibration.toFixed(2)} <span>mm/s</span></h3>                <small>Motor vibration</small>[m
+               </div>[m
+             </div>[m
+ [m
+[36m@@ -371,65 +392,604 @@[m [mfunction App() {[m
+             <h2>Diagnostics</h2>[m
+ [m
+             <section>[m
+[31m-              <h3>Temperature trend</h3>[m
+[31m-              <ResponsiveContainer width="100%" height={260}>[m
+[31m-                <LineChart data={telemetryHistory}>[m
+[31m-                  <CartesianGrid strokeDasharray="3 3" />[m
+[31m-                  <XAxis[m
+[31m-                    dataKey="timestamp"[m
+[31m-                    tickFormatter={(value) => new Date(value).toLocaleTimeString()}[m
+[31m-                  />[m
+[31m-                  <YAxis unit="°C" />[m
+[31m-                  <Tooltip[m
+[31m-                    labelFormatter={(value) =>[m
+[31m-                      new Date(String(value)).toLocaleTimeString()[m
+[31m-                    }[m
+[31m-                  />[m
+[31m-                  <Line[m
+[31m-                    type="monotone"[m
+[31m-                    dataKey="temperature"[m
+[31m-                    name="Temperature"[m
+[31m-                    stroke="#e76f51"[m
+[31m-                    dot={false}[m
+[31m-                  />[m
+[31m-                </LineChart>[m
+[31m-              </ResponsiveContainer>[m
+[32m+[m[32m              <h3>Temperature</h3>[m
+[32m+[m
+[32m+[m[32m              <div className="diagnostic-chart-with-load">[m
+[32m+[m[32m                <ResponsiveContainer[m
+[32m+[m[32m                  width="100%"[m
+[32m+[m[32m                  height={260}[m
+[32m+[m[32m                  onResize={(width) => setTemperatureChartWidth(width)}[m
+[32m+[m[32m                >[m
+[32m+[m[32m                  <ComposedChart data={chartData}>[m
+[32m+[m[32m                    <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />[m
+[32m+[m[32m                    <XAxis[m
+[32m+[m[32m                      dataKey="timestampMs"[m
+[32m+[m[32m                      type="number"[m
+[32m+[m[32m                      scale="time"[m
+[32m+[m[32m                      domain={['dataMin', 'dataMax']}[m
+[32m+[m[32m                      ticks={[m
+[32m+[m[32m                        chartData.length > 1[m
+[32m+[m[32m                          ? Array.from({ length: 5 }, (_, i) => {[m
+[32m+[m[32m                            const first = chartData[0].timestampMs[m
+[32m+[m[32m                            const last = chartData[chartData.length - 1].timestampMs[m
+[32m+[m[32m                            return first + ((last - first) * i) / 4[m
+[32m+[m[32m                          })[m
+[32m+[m[32m                          : chartData.map((entry) => entry.timestampMs)[m
+[32m+[m[32m                      }[m
+[32m+[m[32m                      tick={({ x, y, payload, index }) => {[m
+[32m+[m[32m                        const lastIndex = 4[m
+[32m+[m[32m                        const anchor =[m
+[32m+[m[32m                          index === 0 ? 'start' : index === lastIndex ? 'end' : 'middle'[m
+[32m+[m
+[32m+[m[32m                        return ([m
+[32m+[m[32m                          <text[m
+[32m+[m[32m                            x={x}[m
+[32m+[m[32m                            y={y}[m
+[32m+[m[32m                            dy={16}[m
+[32m+[m[32m                            textAnchor={anchor}[m
+[32m+[m[32m                            fill="#f1f5f9"[m
+[32m+[m[32m                            fontSize={13}[m
+[32m+[m[32m                            fontWeight={600}[m
+[32m+[m
+[32m+[m[32m                          >[m
+[32m+[m[32m                            {new Date(Number(payload.value)).toLocaleTimeString()}[m
+[32m+[m[32m                          </text>[m
+[32m+[m[32m                        )[m
+[32m+[m[32m                      }} interval={0}[m
+[32m+[m[32m                      axisLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                      tickLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                    />[m
+[32m+[m
+[32m+[m[32m                    <YAxis[m
+[32m+[m[32m                      width={60}[m
+[32m+[m[32m                      unit=" °C"[m
+[32m+[m[32m                      domain={[0, 100]}[m
+[32m+[m[32m                      ticks={[0, 20, 40, 60, 80, 100]}[m
+[32m+[m[32m                      tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}[m
+[32m+[m[32m                      axisLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                      tickLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                    />[m
+[32m+[m
+[32m+[m[32m                    <defs>[m
+[32m+[m[32m                      <linearGradient id="temperatureFill" x1="0" y1="0" x2="0" y2="1">[m
+[32m+[m[32m                        <stop offset="0%" stopColor="#ff765e" stopOpacity={0.38} />[m
+[32m+[m[32m                        <stop offset="100%" stopColor="#ff765e" stopOpacity={0.06} />[m
+[32m+[m[32m                      </linearGradient>[m
+[32m+[m[32m                    </defs>[m
+[32m+[m
+[32m+[m[32m                    <Area[m
+[32m+[m[32m                      type="monotone"[m
+[32m+[m[32m                      dataKey="temperature"[m
+[32m+[m[32m                      name="Temperature"[m
+[32m+[m[32m                      stroke="none"[m
+[32m+[m[32m                      fill="url(#temperatureFill)"[m
+[32m+[m[32m                      isAnimationActive={false}[m
+[32m+[m[32m                    />[m
+[32m+[m
+[32m+[m[32m                    <Line[m
+[32m+[m[32m                      type="monotone"[m
+[32m+[m[32m                      dataKey="temperature"[m
+[32m+[m[32m                      name="Temperature"[m
+[32m+[m[32m                      stroke="#ff765e"[m
+[32m+[m[32m                      strokeWidth={3}[m
+[32m+[m[32m                      dot={false}[m
+[32m+[m[32m                      activeDot={({ cx, cy, payload }) => {[m
+[32m+[m[32m                        if (cx == null || cy == null) return null[m
+[32m+[m
+[32m+[m[32m                        const value = Number(payload.temperature).toFixed(1)[m
+[32m+[m[32m                        const width = 78[m
+[32m+[m[32m                        const height = 34[m
+[32m+[m[32m                        const plotLeft = 65[m
+[32m+[m[32m                        const plotRight = temperatureChartWidth - 5[m
+[32m+[m
+[32m+[m[32m                        const x = Math.max([m
+[32m+[m[32m                          plotLeft,[m
+[32m+[m[32m                          Math.min(cx - width / 2, plotRight - width)[m
+[32m+[m[32m                        )[m
+[32m+[m
+[32m+[m[32m                        const pointerBaseX = Math.max([m
+[32m+[m[32m                          x + 18,[m
+[32m+[m[32m                          Math.min(cx, x + width - 18)[m
+[32m+[m[32m                        )[m
+[32m+[m
+[32m+[m[32m                        const y = cy - height - 16[m
+[32m+[m
+[32m+[m[32m                        const pointerBaseY = y + height[m
+[32m+[m[32m                        const dx = cx - pointerBaseX[m
+[32m+[m[32m                        const dy = cy - pointerBaseY[m
+[32m+[m[32m                        const distance = Math.hypot(dx, dy)[m
+[32m+[m[32m                        const pointerGap = 10[m
+[32m+[m
+[32m+[m[32m                        const pointerTipX =[m
+[32m+[m[32m                          distance > 0 ? cx - (dx / distance) * pointerGap : cx[m
+[32m+[m[32m                        const pointerTipY =[m
+[32m+[m[32m                          distance > 0 ? cy - (dy / distance) * pointerGap : cy[m
+[32m+[m
+[32m+[m[32m                        return ([m
+[32m+[m[32m                          <g pointerEvents="none">[m
+[32m+[m[32m                            <path[m
+[32m+[m[32m                              d={`[m
+[32m+[m[32m          M ${x + 10} ${y}[m
+[32m+[m[32m          H ${x + width - 10}[m
+[32m+[m[32m          Q ${x + width} ${y} ${x + width} ${y + 10}[m
+[32m+[m[32m          V ${y + height - 10}[m
+[32m+[m[32m          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}[m
+[32m+[m[32m          H ${pointerBaseX + 6}[m
+[32m+[m[32m          L ${pointerTipX} ${pointerTipY}[m
+[32m+[m[32m          L ${pointerBaseX - 6} ${y + height}[m
+[32m+[m[32m          H ${x + 10}[m
+[32m+[m[32m          Q ${x} ${y + height} ${x} ${y + height - 10}[m
+[32m+[m[32m          V ${y + 10}[m
+[32m+[m[32m          Q ${x} ${y} ${x + 10} ${y}[m
+[32m+[m[32m          Z[m
+[32m+[m[32m        `}[m
+[32m+[m[32m                              fill="#182633"[m
+[32m+[m[32m                              stroke="#a34f59"[m
+[32m+[m[32m                              strokeWidth={2}[m
+[32m+[m[32m                              strokeLinejoin="round"[m
+[32m+[m[32m                            />[m
+[32m+[m
+[32m+[m[32m                            <text[m
+[32m+[m[32m                              x={x + width / 2}[m
+[32m+[m[32m                              y={y + 23}[m
+[32m+[m[32m                              textAnchor="middle"[m
+[32m+[m[32m                              fill="#f8fafc"[m
+[32m+[m[32m                              fontSize={16}[m
+[32m+[m[32m                              fontWeight={600}[m
+[32m+[m[32m                            >[m
+[32m+[m[32m                              {value} °C[m
+[32m+[m[32m                            </text>[m
+[32m+[m
+[32m+[m[32m                            <circle[m
+[32m+[m[32m                              cx={cx}[m
+[32m+[m[32m                              cy={cy}[m
+[32m+[m[32m                              r={6}[m
+[32m+[m[32m                              fill="#f8fafc"[m
+[32m+[m[32m                              stroke="#ff765e"[m
+[32m+[m[32m                              strokeWidth={3}[m
+[32m+[m[32m                            />[m
+[32m+[m[32m                          </g>[m
+[32m+[m[32m                        )[m
+[32m+[m[32m                      }}[m
+[32m+[m[32m                      isAnimationActive={false}[m
+[32m+[m[32m                    />[m
+[32m+[m[32m                  </ComposedChart>[m
+[32m+[m[32m                </ResponsiveContainer>[m
+[32m+[m
+[32m+[m[32m                <div className="load-strip-row">[m
+[32m+[m[32m                  <span className="load-strip-label">Load</span>[m
+[32m+[m[32m                  <div className="load-strip" aria-label="Load mode over time">[m
+[32m+[m[32m                    {chartData.map((entry, index) => ([m
+[32m+[m[32m                      <div[m
+[32m+[m[32m                        key={`${entry.timestamp}-${index}`}[m
+[32m+[m[32m                        className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}[m
+[32m+[m[32m                        title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}[m
+[32m+[m[32m                      />[m
+[32m+[m[32m                    ))}[m
+[32m+[m[32m                  </div>[m
+[32m+[m[32m                </div>[m
+[32m+[m[32m              </div>[m
+             </section>[m
+ [m
+[32m+[m[32m            <div className="diagnostic-small-charts">[m
+[32m+[m[32m              <section>[m
+[32m+[m[32m                <h3>Motor current</h3>[m
+[32m+[m
+[32m+[m[32m                <div className="diagnostic-chart-with-load">[m
+[32m+[m[32m                  <ResponsiveContainer[m
+[32m+[m[32m                    width="100%"[m
+[32m+[m[32m                    height={180}[m
+[32m+[m[32m                    onResize={(width) => setCurrentChartWidth(width)}[m
+[32m+[m[32m                  >[m
+[32m+[m[32m                    <ComposedChart data={chartData}>[m
+[32m+[m[32m                      <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />[m
+[32m+[m
+[32m+[m[32m                      <XAxis[m
+[32m+[m[32m                        dataKey="timestampMs"[m
+[32m+[m[32m                        type="number"[m
+[32m+[m[32m                        scale="time"[m
+[32m+[m[32m                        domain={["dataMin", "dataMax"]}[m
+[32m+[m[32m                        ticks={[m
+[32m+[m[32m                          chartData.length > 1[m
+[32m+[m[32m                            ? Array.from({ length: 5 }, (_, i) => {[m
+[32m+[m[32m                              const first = chartData[0].timestampMs[m
+[32m+[m[32m                              const last = chartData[chartData.length - 1].timestampMs[m
+[32m+[m[32m                              return first + ((last - first) * i) / 4[m
+[32m+[m[32m                            })[m
+[32m+[m[32m                            : chartData.map((entry) => entry.timestampMs)[m
+[32m+[m[32m                        }[m
+[32m+[m[32m                        tick={({ x, y, payload, index }) => {[m
+[32m+[m[32m                          if (index !== 0 && index !== 2 && index !== 4) return null[m
+[32m+[m
+[32m+[m[32m                          const anchor = index === 0 ? "start" : index === 4 ? "end" : "middle"[m
+[32m+[m
+[32m+[m[32m                          return ([m
+[32m+[m[32m                            <text[m
+[32m+[m[32m                              x={x}[m
+[32m+[m[32m                              y={y}[m
+[32m+[m[32m                              dy={16}[m
+[32m+[m[32m                              textAnchor={anchor}[m
+[32m+[m[32m                              fill="#f1f5f9"[m
+[32m+[m[32m                              fontSize={13}[m
+[32m+[m[32m                              fontWeight={600}[m
+[32m+[m[32m                            >[m
+[32m+[m[32m                              {new Date(Number(payload.value)).toLocaleTimeString()}[m
+[32m+[m[32m                            </text>[m
+[32m+[m[32m                          )[m
+[32m+[m[32m                        }}[m
+[32m+[m[32m                        interval={0}[m
+[32m+[m[32m                        axisLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                        tickLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                      />[m
+[32m+[m
+[32m+[m[32m                      <YAxis[m
+[32m+[m[32m                        width={60}[m
+[32m+[m[32m                        domain={[0, 14]}[m
+[32m+[m[32m                        ticks={[0, 2, 4, 6, 8, 10, 12, 14]}[m
+[32m+[m[32m                        unit=" A"[m
+[32m+[m[32m                        tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}[m
+[32m+[m[32m                        axisLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                        tickLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                      />[m
+[32m+[m
+[32m+[m[32m                      <defs>[m
+[32m+[m[32m                        <linearGradient id="currentFill" x1="0" y1="0" x2="0" y2="1">[m
+[32m+[m[32m                          <stop offset="0%" stopColor="#457b9d" stopOpacity={0.38} />[m
+[32m+[m[32m                          <stop offset="100%" stopColor="#457b9d" stopOpacity={0.06} />[m
+[32m+[m[32m                        </linearGradient>[m
+[32m+[m[32m                      </defs>[m
+[32m+[m
+[32m+[m[32m                      <Area[m
+[32m+[m[32m                        type="monotone"[m
+[32m+[m[32m                        dataKey="motorCurrent"[m
+[32m+[m[32m                        name="Motor current"[m
+[32m+[m[32m                        stroke="none"[m
+[32m+[m[32m                        fill="url(#currentFill)"[m
+[32m+[m[32m                        isAnimationActive={false}[m
+[32m+[m[32m                      />[m
+[32m+[m
+[32m+[m[32m                      <Line[m
+[32m+[m[32m                        type="monotone"[m
+[32m+[m[32m                        dataKey="motorCurrent"[m
+[32m+[m[32m                        name="Motor current"[m
+[32m+[m[32m                        stroke="#457b9d"[m
+[32m+[m[32m                        strokeWidth={3}[m
+[32m+[m[32m                        dot={false}[m
+[32m+[m[32m                        activeDot={({ cx, cy, payload }) => {[m
+[32m+[m[32m                          if (cx == null || cy == null) return null[m
+[32m+[m
+[32m+[m[32m                          const value = Number(payload.motorCurrent).toFixed(1)[m
+[32m+[m[32m                          const width = 78[m
+[32m+[m[32m                          const height = 34[m
+[32m+[m[32m                          const plotLeft = 65[m
+[32m+[m[32m                          const plotRight = currentChartWidth - 5[m
+[32m+[m
+[32m+[m[32m                          const x = Math.max([m
+[32m+[m[32m                            plotLeft,[m
+[32m+[m[32m                            Math.min(cx - width / 2, plotRight - width)[m
+[32m+[m[32m                          )[m
+[32m+[m
+[32m+[m[32m                          const pointerBaseX = Math.max([m
+[32m+[m[32m                            x + 18,[m
+[32m+[m[32m                            Math.min(cx, x + width - 18)[m
+[32m+[m[32m                          )[m
+[32m+[m
+[32m+[m[32m                          const y = cy - height - 16[m
+[32m+[m
+[32m+[m[32m                          const pointerBaseY = y + height[m
+[32m+[m[32m                          const dx = cx - pointerBaseX[m
+[32m+[m[32m                          const dy = cy - pointerBaseY[m
+[32m+[m[32m                          const distance = Math.hypot(dx, dy)[m
+[32m+[m[32m                          const pointerGap = 10[m
+[32m+[m
+[32m+[m[32m                          const pointerTipX =[m
+[32m+[m[32m                            distance > 0 ? cx - (dx / distance) * pointerGap : cx[m
+[32m+[m[32m                          const pointerTipY =[m
+[32m+[m[32m                            distance > 0 ? cy - (dy / distance) * pointerGap : cy[m
+[32m+[m
+[32m+[m[32m                          return ([m
+[32m+[m[32m                            <g pointerEvents="none">[m
+[32m+[m[32m                              <path[m
+[32m+[m[32m                                d={`[m
+[32m+[m[32m          M ${x + 10} ${y}[m
+[32m+[m[32m          H ${x + width - 10}[m
+[32m+[m[32m          Q ${x + width} ${y} ${x + width} ${y + 10}[m
+[32m+[m[32m          V ${y + height - 10}[m
+[32m+[m[32m          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}[m
+[32m+[m[32m          H ${pointerBaseX + 6}[m
+[32m+[m[32m          L ${pointerTipX} ${pointerTipY}[m
+[32m+[m[32m          L ${pointerBaseX - 6} ${y + height}[m
+[32m+[m[32m          H ${x + 10}[m
+[32m+[m[32m          Q ${x} ${y + height} ${x} ${y + height - 10}[m
+[32m+[m[32m          V ${y + 10}[m
+[32m+[m[32m          Q ${x} ${y} ${x + 10} ${y}[m
+[32m+[m[32m          Z[m
+[32m+[m[32m        `}[m
+[32m+[m[32m                                fill="#182633"[m
+[32m+[m[32m                                stroke="#457b9d"[m
+[32m+[m[32m                                strokeWidth={2}[m
+[32m+[m[32m                                strokeLinejoin="round"[m
+[32m+[m[32m                              />[m
+[32m+[m
+[32m+[m[32m                              <text[m
+[32m+[m[32m                                x={x + width / 2}[m
+[32m+[m[32m                                y={y + 23}[m
+[32m+[m[32m                                textAnchor="middle"[m
+[32m+[m[32m                                fill="#f8fafc"[m
+[32m+[m[32m                                fontSize={16}[m
+[32m+[m[32m                                fontWeight={600}[m
+[32m+[m[32m                              >[m
+[32m+[m[32m                                {value} A[m
+[32m+[m[32m                              </text>[m
+[32m+[m
+[32m+[m[32m                              <circle[m
+[32m+[m[32m                                cx={cx}[m
+[32m+[m[32m                                cy={cy}[m
+[32m+[m[32m                                r={6}[m
+[32m+[m[32m                                fill="#f8fafc"[m
+[32m+[m[32m                                stroke="#457b9d"[m
+[32m+[m[32m                                strokeWidth={3}[m
+[32m+[m[32m                              />[m
+[32m+[m[32m                            </g>[m
+[32m+[m[32m                          )[m
+[32m+[m[32m                        }}[m
+[32m+[m[32m                        isAnimationActive={false}[m
+[32m+[m[32m                      />[m
+[32m+[m[32m                    </ComposedChart>[m
+[32m+[m[32m                  </ResponsiveContainer>[m
+[32m+[m
+[32m+[m[32m                  <div className="load-strip-row">[m
+[32m+[m[32m                    <span className="load-strip-label">Load</span>[m
+[32m+[m[32m                    <div className="load-strip" aria-label="Load mode over time">[m
+[32m+[m[32m                      {chartData.map((entry, index) => ([m
+[32m+[m[32m                        <div[m
+[32m+[m[32m                          key={`${entry.timestamp}-${index}`}[m
+[32m+[m[32m                          className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}[m
+[32m+[m[32m                          title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}[m
+[32m+[m[32m                        />[m
+[32m+[m[32m                      ))}[m
+[32m+[m[32m                    </div>[m
+[32m+[m[32m                  </div>[m
+[32m+[m[32m                </div>[m
+[32m+[m[32m              </section>[m
+[32m+[m
+[32m+[m[32m              <section>[m
+[32m+[m[32m                <h3>Vibration</h3>[m
+[32m+[m
+[32m+[m[32m                <div className="diagnostic-chart-with-load">[m
+[32m+[m[32m                  <ResponsiveContainer[m
+[32m+[m[32m                    width="100%"[m
+[32m+[m[32m                    height={180}[m
+[32m+[m[32m                    onResize={(width) => setVibrationChartWidth(width)}[m
+[32m+[m[32m                  >[m
+[32m+[m[32m                    <ComposedChart data={chartData}>[m
+[32m+[m[32m                      <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />[m
+[32m+[m
+[32m+[m[32m                      <XAxis[m
+[32m+[m[32m                        dataKey="timestampMs"[m
+[32m+[m[32m                        type="number"[m
+[32m+[m[32m                        scale="time"[m
+[32m+[m[32m                        domain={["dataMin", "dataMax"]}[m
+[32m+[m[32m                        ticks={[m
+[32m+[m[32m                          chartData.length > 1[m
+[32m+[m[32m                            ? Array.from({ length: 5 }, (_, i) => {[m
+[32m+[m[32m                              const first = chartData[0].timestampMs[m
+[32m+[m[32m                              const last = chartData[chartData.length - 1].timestampMs[m
+[32m+[m[32m                              return first + ((last - first) * i) / 4[m
+[32m+[m[32m                            })[m
+[32m+[m[32m                            : chartData.map((entry) => entry.timestampMs)[m
+[32m+[m[32m                        }[m
+[32m+[m[32m                        tick={({ x, y, payload, index }) => {[m
+[32m+[m[32m                          if (index !== 0 && index !== 2 && index !== 4) return null[m
+[32m+[m
+[32m+[m[32m                          const anchor = index === 0 ? "start" : index === 4 ? "end" : "middle"[m
+[32m+[m
+[32m+[m[32m                          return ([m
+[32m+[m[32m                            <text[m
+[32m+[m[32m                              x={x}[m
+[32m+[m[32m                              y={y}[m
+[32m+[m[32m                              dy={16}[m
+[32m+[m[32m                              textAnchor={anchor}[m
+[32m+[m[32m                              fill="#f1f5f9"[m
+[32m+[m[32m                              fontSize={13}[m
+[32m+[m[32m                              fontWeight={600}[m
+[32m+[m[32m                            >[m
+[32m+[m[32m                              {new Date(Number(payload.value)).toLocaleTimeString()}[m
+[32m+[m[32m                            </text>[m
+[32m+[m[32m                          )[m
+[32m+[m[32m                        }}[m
+[32m+[m[32m                        interval={0}[m
+[32m+[m[32m                        axisLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                        tickLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                      />[m
+[32m+[m
+[32m+[m[32m                      <YAxis[m
+[32m+[m[32m                        width={61}[m
+[32m+[m[32m                        domain={[0, 5]}[m
+[32m+[m[32m                        ticks={[0, 1, 3, 5]}[m
+[32m+[m[32m                        tickFormatter={(value) => `${value} mm/s`}[m
+[32m+[m[32m                        tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}[m
+[32m+[m[32m                        axisLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                        tickLine={{ stroke: "#526477" }}[m
+[32m+[m[32m                      />[m
+[32m+[m
+[32m+[m[32m                      <defs>[m
+[32m+[m[32m                        <linearGradient id="vibrationFill" x1="0" y1="0" x2="0" y2="1">[m
+[32m+[m[32m                          <stop offset="0%" stopColor="#6a994e" stopOpacity={0.38} />[m
+[32m+[m[32m                          <stop offset="100%" stopColor="#6a994e" stopOpacity={0.06} />[m
+[32m+[m[32m                        </linearGradient>[m
+[32m+[m[32m                      </defs>[m
+[32m+[m
+[32m+[m[32m                      <Area[m
+[32m+[m[32m                        type="monotone"[m
+[32m+[m[32m                        dataKey="vibration"[m
+[32m+[m[32m                        name="Vibration"[m
+[32m+[m[32m                        stroke="none"[m
+[32m+[m[32m                        fill="url(#vibrationFill)"[m
+[32m+[m[32m                        isAnimationActive={false}[m
+[32m+[m[32m                      />[m
+[32m+[m
+[32m+[m[32m                      <Line[m
+[32m+[m[32m                        type="monotone"[m
+[32m+[m[32m                        dataKey="vibration"[m
+[32m+[m[32m                        name="Vibration"[m
+[32m+[m[32m                        stroke="#6a994e"[m
+[32m+[m[32m                        strokeWidth={3}[m
+[32m+[m[32m                        dot={false}[m
+[32m+[m[32m                        activeDot={({ cx, cy, payload }) => {[m
+[32m+[m[32m                          if (cx == null || cy == null) return null[m
+[32m+[m
+[32m+[m[32m                          const value = Number(payload.vibration).toFixed(1)[m
+[32m+[m[32m                          const width = 78[m
+[32m+[m[32m                          const height = 34[m
+[32m+[m[32m                          const plotLeft = 65[m
+[32m+[m[32m                          const plotRight = vibrationChartWidth - 5[m
+[32m+[m
+[32m+[m[32m                          const x = Math.max([m
+[32m+[m[32m                            plotLeft,[m
+[32m+[m[32m                            Math.min(cx - width / 2, plotRight - width)[m
+[32m+[m[32m                          )[m
+[32m+[m
+[32m+[m[32m                          const pointerBaseX = Math.max([m
+[32m+[m[32m                            x + 18,[m
+[32m+[m[32m                            Math.min(cx, x + width - 18)[m
+[32m+[m[32m                          )[m
+[32m+[m
+[32m+[m[32m                          const y = cy - height - 16[m
+[32m+[m
+[32m+[m[32m                          const pointerBaseY = y + height[m
+[32m+[m[32m                          const dx = cx - pointerBaseX[m
+[32m+[m[32m                          const dy = cy - pointerBaseY[m
+[32m+[m[32m                          const distance = Math.hypot(dx, dy)[m
+[32m+[m[32m                          const pointerGap = 10[m
+[32m+[m
+[32m+[m[32m                          const pointerTipX =[m
+[32m+[m[32m                            distance > 0 ? cx - (dx / distance) * pointerGap : cx[m
+[32m+[m[32m                          const pointerTipY =[m
+[32m+[m[32m                            distance > 0 ? cy - (dy / distance) * pointerGap : cy[m
+[32m+[m
+[32m+[m[32m                          return ([m
+[32m+[m[32m                            <g pointerEvents="none">[m
+[32m+[m[32m                              <path[m
+[32m+[m[32m                                d={`[m
+[32m+[m[32m          M ${x + 10} ${y}[m
+[32m+[m[32m          H ${x + width - 10}[m
+[32m+[m[32m          Q ${x + width} ${y} ${x + width} ${y + 10}[m
+[32m+[m[32m          V ${y + height - 10}[m
+[32m+[m[32m          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}[m
+[32m+[m[32m          H ${pointerBaseX + 6}[m
+[32m+[m[32m          L ${pointerTipX} ${pointerTipY}[m
+[32m+[m[32m          L ${pointerBaseX - 6} ${y + height}[m
+[32m+[m[32m          H ${x + 10}[m
+[32m+[m[32m          Q ${x} ${y + height} ${x} ${y + height - 10}[m
+[32m+[m[32m          V ${y + 10}[m
+[32m+[m[32m          Q ${x} ${y} ${x + 10} ${y}[m
+[32m+[m[32m          Z[m
+[32m+[m[32m        `}[m
+[32m+[m[32m                                fill="#182633"[m
+[32m+[m[32m                                stroke="#6a994e"[m
+[32m+[m[32m                                strokeWidth={2}[m
+[32m+[m[32m                                strokeLinejoin="round"[m
+[32m+[m[32m                              />[m
+[32m+[m
+[32m+[m[32m                              <text[m
+[32m+[m[32m                                x={x + width / 2}[m
+[32m+[m[32m                                y={y + 23}[m
+[32m+[m[32m                                textAnchor="middle"[m
+[32m+[m[32m                                fill="#f8fafc"[m
+[32m+[m[32m                                fontSize={16}[m
+[32m+[m[32m                                fontWeight={600}[m
+[32m+[m[32m                              >[m
+[32m+[m[32m                                {value} mm/s[m
+[32m+[m[32m                              </text>[m
+[32m+[m
+[32m+[m[32m                              <circle[m
+[32m+[m[32m                                cx={cx}[m
+[32m+[m[32m                                cy={cy}[m
+[32m+[m[32m                                r={6}[m
+[32m+[m[32m                                fill="#f8fafc"[m
+[32m+[m[32m                                stroke="#6a994e"[m
+[32m+[m[32m                                strokeWidth={3}[m
+[32m+[m[32m                              />[m
+[32m+[m[32m                            </g>[m
+[32m+[m[32m                          )[m
+[32m+[m[32m                        }}[m
+[32m+[m[32m                        isAnimationActive={false}[m
+[32m+[m[32m                      />[m
+[32m+[m[32m                    </ComposedChart>[m
+[32m+[m[32m                  </ResponsiveContainer>[m
+[32m+[m
+[32m+[m[32m                  <div className="load-strip-row">[m
+[32m+[m[32m                    <span className="load-strip-label">Load</span>[m
+[32m+[m[32m                    <div className="load-strip" aria-label="Load mode over time">[m
+[32m+[m[32m                      {chartData.map((entry, index) => ([m
+[32m+[m[32m                        <div[m
+[32m+[m[32m                          key={`${entry.timestamp}-${index}`}[m
+[32m+[m[32m                          className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}[m
+[32m+[m[32m                          title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}[m
+[32m+[m[32m                        />[m
+[32m+[m[32m                      ))}[m
+[32m+[m[32m                    </div>[m
+[32m+[m[32m                  </div>[m
+[32m+[m[32m                </div>[m
+[32m+[m[32m              </section>[m
+[32m+[m[32m            </div>[m
+[32m+[m
+[32m+[m[32m            <h3>Fault history</h3>[m
+[32m+[m
+             {diagnosticHistory.length === 0 ? ([m
+               <p>Waiting for diagnostic updates from ROS...</p>[m
+             ) : ([m
+[31m-              <table>[m
+[31m-                <thead>[m
+[31m-                  <tr>[m
+[31m-                    <th>Time</th>[m
+[31m-                    <th>Event</th>[m
+[31m-                    <th>Status</th>[m
+[31m-                    <th>Fault duration</th>[m
+[31m-                  </tr>[m
+[31m-                </thead>[m
+[32m+[m[32m              <table className="fault-history-table">                <thead>[m
+[32m+[m[32m                <tr>[m
+[32m+[m[32m                  <th>Time</th>[m
+[32m+[m[32m                  <th>Event</th>[m
+[32m+[m[32m                  <th>Status</th>[m
+[32m+[m[32m                  <th>Fault duration</th>[m
+[32m+[m[32m                </tr>[m
+[32m+[m[32m              </thead>[m
+ [m
+                 <tbody>[m
+                   {diagnosticHistory.map((entry, index) => {[m
+                     const entryDate = new Date(entry.timestamp).toLocaleDateString()[m
+                     const previousDate =[m
+                       index > 0[m
+[31m-                        ? new Date(diagnosticHistory[index - 1].timestamp).toLocaleDateString()[m
+[32m+[m[32m                        ? new Date([m
+[32m+[m[32m                          diagnosticHistory[index - 1].timestamp[m
+[32m+[m[32m                        ).toLocaleDateString()[m
+                         : null[m
+ [m
+                     return ([m
+[31m-                      <>[m
+[32m+[m[32m                      <Fragment key={`fault-${index}`}>[m
+                         {entryDate !== previousDate && ([m
+[31m-                          <tr key={`date-${entryDate}`}>[m
+[32m+[m[32m                          <tr>[m
+                             <th colSpan={4}>{entryDate}</th>[m
+                           </tr>[m
+                         )}[m
+ [m
+[31m-                        <tr key={`event-${index}`}>[m
+[32m+[m[32m                        <tr>[m
+                           <td>{new Date(entry.timestamp).toLocaleTimeString()}</td>[m
+                           <td>{entry.event}</td>[m
+[31m-                          <td>{entry.status}</td>[m
+                           <td>[m
+[32m+[m[32m                            <span className={`fault-status ${entry.status.toLowerCase()}`}>[m
+[32m+[m[32m                              {entry.status === 'WARNING' && ([m
+[32m+[m[32m                                <span className="fault-status-icon">[m
+[32m+[m[32m                                  <TriangleAlert size={18} strokeWidth={2.2} />[m
+[32m+[m[32m                                </span>[m
+[32m+[m[32m                              )}[m
+[32m+[m[32m                              {entry.status === 'CRITICAL' && ([m
+[32m+[m[32m                                <span className="fault-status-icon">[m
+[32m+[m[32m                                  <CircleAlert size={18} strokeWidth={2.2} />[m
+[32m+[m[32m                                </span>[m
+[32m+[m[32m                              )}[m
+[32m+[m[32m                              {entry.status === 'OK' && ([m
+[32m+[m[32m                                <span className="fault-status-icon">[m
+[32m+[m[32m                                  <CircleCheck size={18} strokeWidth={2.2} />[m
+[32m+[m[32m                                </span>[m
+[32m+[m[32m                              )}[m
+[32m+[m[32m                              {entry.status}[m
+[32m+[m[32m                            </span>[m
+[32m+[m[32m                          </td>                          <td>[m
+                             {entry.faultDuration === null[m
+                               ? '—'[m
+                               : `${Math.floor(entry.faultDuration / 60000)} min ${Math.floor([m
+[36m@@ -437,7 +997,7 @@[m [mfunction App() {[m
+                               )} sec`}[m
+                           </td>[m
+                         </tr>[m
+[31m-                      </>[m
+[32m+[m[32m                      </Fragment>[m
+                     )[m
+                   })}[m
+                 </tbody>[m
+[36m@@ -477,7 +1037,7 @@[m [mfunction App() {[m
+ [m
+                 <article>[m
+                   <h3>Vibration</h3>[m
+[31m-                  <p>{telemetry.vibration.toFixed(3)}</p>[m
+[32m+[m[32m                  <p>{telemetry.vibration.toFixed(3)} mm/s</p>[m
+                 </article>[m
+ [m
+                 <article>[m
+[36m@@ -494,16 +1054,19 @@[m [mfunction App() {[m
+               <p>Waiting for telemetry from ROS...</p>[m
+             )}[m
+           </section>[m
+[31m-        )}[m
+[32m+[m[32m        )[m
+[32m+[m[32m        }[m
+ [m
+[31m-        {activePage === 'Settings' && ([m
+[31m-          <section className="page-panel">[m
+[31m-            <h2>Settings</h2>[m
+[31m-            <p>Robot and diagnostic settings will go here.</p>[m
+[31m-          </section>[m
+[31m-        )}[m
+[31m-      </main>[m
+[31m-    </div>[m
+[32m+[m[32m        {[m
+[32m+[m[32m          activePage === 'Settings' && ([m
+[32m+[m[32m            <section className="page-panel">[m
+[32m+[m[32m              <h2>Settings</h2>[m
+[32m+[m[32m              <p>Robot and diagnostic settings will go here.</p>[m
+[32m+[m[32m            </section>[m
+[32m+[m[32m          )[m
+[32m+[m[32m        }[m
+[32m+[m[32m      </main >[m
+[32m+[m[32m    </div >[m
+   )[m
+ }[m
+ [m
+[1mdiff --git a/src/robot_lab/robot_lab/task_simulator.py b/src/robot_lab/robot_lab/task_simulator.py[m
+[1mindex a8027bf..b503168 100644[m
+[1m--- a/src/robot_lab/robot_lab/task_simulator.py[m
+[1m+++ b/src/robot_lab/robot_lab/task_simulator.py[m
+[36m@@ -9,39 +9,31 @@[m [mclass RobotTaskSimulator(Node):[m
+         super().__init__("robot_task_simulator")[m
+ [m
+         self.publisher = self.create_publisher(String, "/robot/task_mode", 10)[m
+[31m-[m
+         self.timer = self.create_timer(1.0, self.publish_task_mode)[m
+ [m
+         self.counter = 0[m
+[31m-[m
+         self.scenarios = [[m
+             ("IDLE", 10),[m
+             ("NORMAL", 20),[m
+             ("HEAVY", 10),[m
+         ][m
+ [m
+[32m+[m[32m        self.cycle_duration = sum(duration for _, duration in self.scenarios)[m
+         self.get_logger().info("Robot task simulator started")[m
+ [m
+     def publish_task_mode(self):[m
+[32m+[m[32m        elapsed = self.counter % self.cycle_duration[m
+ [m
+[31m-        elapsed = self.counter % 40[m
+[31m-[m
+[31m-        if elapsed < 10:[m
+[31m-            mode = "IDLE"[m
+[31m-[m
+[31m-        elif elapsed < 30:[m
+[31m-            mode = "NORMAL"[m
+[31m-[m
+[31m-        else:[m
+[31m-            mode = "HEAVY"[m
+[32m+[m[32m        for mode, duration in self.scenarios:[m
+[32m+[m[32m            if elapsed < duration:[m
+[32m+[m[32m                break[m
+[32m+[m[32m            elapsed -= duration[m
+ [m
+         message = String()[m
+         message.data = mode[m
+[31m-[m
+         self.publisher.publish(message)[m
+ [m
+         self.get_logger().info(f"Task mode: {mode}")[m
+[31m-[m
+         self.counter += 1[m
+ [m
+ [m
+[1mdiff --git a/src/robot_lab/robot_lab/telemetry_publisher.py b/src/robot_lab/robot_lab/telemetry_publisher.py[m
+[1mindex 11d52e8..33b7953 100644[m
+[1m--- a/src/robot_lab/robot_lab/telemetry_publisher.py[m
+[1m+++ b/src/robot_lab/robot_lab/telemetry_publisher.py[m
+[36m@@ -60,43 +60,40 @@[m [mclass RobotTelemetryPublisher(Node):[m
+         response.message = "Robot enabled" if request.data else "Robot stopped"[m
+ [m
+         self.get_logger().info(response.message)[m
+[31m-[m
+         return response[m
+ [m
+     def publish_telemetry(self):[m
+         t = self.counter[m
+[31m-[m
+         load = 0.0[m
+ [m
+         if self.robot_enabled and self.servo_enabled:[m
+[31m-[m
+             if self.operating_mode == "NORMAL":[m
+                 load = 0.5[m
+[31m-[m
+             elif self.operating_mode == "HEAVY":[m
+                 load = 0.9[m
+ [m
+             current = 1.0 + (4.1 * load)[m
+             vibration = 0.05 + (0.38 * load)[m
+ [m
+[32m+[m[32m            if self.operating_mode == "NORMAL" and 12 <= (t % 40) < 18:[m
+[32m+[m[32m                vibration = 0.30[m
+[32m+[m
+         else:[m
+             current = 0.0[m
+             vibration = 0.0[m
+ [m
+         heat_generated = self.heating_coefficient * load[m
+[31m-[m
+         heat_dissipated = self.cooling_coefficient * ([m
+             self.temperature - self.ambient_temperature[m
+         )[m
+ [m
+         self.temperature += heat_generated - heat_dissipated[m
+[31m-[m
+         self.temperature = max(self.temperature, self.ambient_temperature)[m
+[31m-[m
+         self.temperature = min(self.temperature, 100.0)[m
+ [m
+         telemetry = {[m
+             "robot_id": "robot_01",[m
+[32m+[m[32m            "load_mode": self.operating_mode,[m
+             "state": "RUNNING" if self.robot_enabled else "STOPPED",[m
+             "temperature": round(self.temperature, 2),[m
+             "motor_current": round(current, 2),[m
+[36m@@ -107,11 +104,8 @@[m [mclass RobotTelemetryPublisher(Node):[m
+ [m
+         message = String()[m
+         message.data = json.dumps(telemetry)[m
+[31m-[m
+         self.publisher.publish(message)[m
+ [m
+[31m-        self.get_logger().info(message.data)[m
+[31m-[m
+         readable_time = datetime.now().astimezone().isoformat(timespec="milliseconds")[m
+         self.get_logger().info(f"{readable_time} | {message.data}")[m
+ [m

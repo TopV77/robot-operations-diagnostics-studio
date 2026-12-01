@@ -391,6 +391,22 @@ function App() {
           <section className="page-panel">
             <h2>Diagnostics</h2>
 
+            <div className="load-legend" aria-label="Load mode legend">
+              <strong>Load:</strong>
+              <span className="load-legend-item">
+                <span className="load-legend-swatch load-idle" />
+                Idle
+              </span>
+              <span className="load-legend-item">
+                <span className="load-legend-swatch load-normal" />
+                Normal
+              </span>
+              <span className="load-legend-item">
+                <span className="load-legend-swatch load-heavy" />
+                Heavy
+              </span>
+            </div>
+
             <section>
               <h3>Temperature</h3>
 
