@@ -2,8 +2,14 @@ import { Fragment } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import * as ROSLIB from 'roslib'
 import { ros, robotEnableService, servoEnableService } from './ros'
-import { Area, ComposedChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, ReferenceLine, Tooltip } from 'recharts'
+import { Area, ComposedChart, XAxis, YAxis, CartesianGrid, ResponsiveContainer, ReferenceLine, Tooltip } from 'recharts'
 import { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"
+import GaugeCard from './components/GaugeCard'
+import StatusBadge from './components/StatusBadge'
+import DiagnosticChart from "./components/DiagnosticChart"
+import JointDiagnosticChart from "./components/JointDiagnosticChart"
+import IndicatorBubble from "./components/IndicatorBubble"
+import LoadStrip from './components/LoadStrip'
 import './App.css'
 
 interface JointTelemetry {
@@ -82,150 +88,6 @@ const DEFAULT_ALERT_THRESHOLDS: AlertThresholds = {
   temperature: 70,
   robotPowerW: 400,
   vibration: 0.3,
-}
-
-interface GaugeCardProps {
-  title: string
-  description: string
-  metricLabel?: string
-  value: number
-  unit: string
-  max: number
-  decimals: number
-  warningAt: number
-  criticalAt: number
-}
-
-function GaugeCard({
-  title,
-  description,
-  metricLabel,
-  value,
-  unit,
-  max,
-  decimals,
-  warningAt,
-  criticalAt
-}: GaugeCardProps) {
-  const status =
-    value >= criticalAt ? 'critical' :
-      value >= warningAt ? 'warning' :
-        'normal'
-
-  const statusLabel = status.toUpperCase()
-  const safeValue = Number.isFinite(value)
-    ? Math.max(0, Math.min(value, max))
-    : 0
-
-  const progress = (safeValue / max) * 100
-  const markerRotation = progress * 1.8
-  const gradientId = `gauge-gradient-${title
-    .toLowerCase()
-    .replace(/\s+/g, '-')}`
-
-  return (
-    <article className={`metric-gauge-card metric-gauge-card--${status}`}>
-      <div className={`metric-card-heading${metricLabel ? ' metric-card-heading--joint' : ''}`}>
-        <h3>{title}</h3>
-        {!metricLabel && (
-          <span className={`metric-${status}`}>{statusLabel}</span>
-        )}
-      </div>
-
-      {metricLabel && (
-        <div className="metric-gauge-subheading">
-          <span>{metricLabel}</span>
-          <span className={`metric-${status}`}>{statusLabel}</span>
-        </div>
-      )}
-      <p className="metric-gauge-description">{description}</p>
-
-      <svg
-        className="metric-gauge"
-        viewBox="0 0 200 160"
-        role="img"
-        aria-label={`${title}: ${value.toFixed(decimals)} ${unit}, scale from 0 to ${max} ${unit}`}
-      >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#56c878" />
-            <stop offset="55%" stopColor="#d4d85a" />
-            <stop offset="78%" stopColor="#f3a43b" />
-            <stop offset="100%" stopColor="#ef6868" />
-          </linearGradient>
-        </defs>
-
-        <path
-          className="metric-gauge-track"
-          d="M 20 118 A 80 80 0 0 1 180 118"
-        />
-
-        <path
-          className="metric-gauge-progress"
-          d="M 20 118 A 80 80 0 0 1 180 118"
-          pathLength="100"
-          stroke={`url(#${gradientId})`}
-          style={{ strokeDasharray: `${progress} 100` }}
-        />
-
-        <g
-          className="metric-gauge-marker-group"
-          style={{ transform: `rotate(${markerRotation}deg)` }}
-        >
-          <line
-            className="metric-gauge-marker-outline"
-            x1="30"
-            y1="118"
-            x2="10"
-            y2="118"
-          />
-          <line
-            className="metric-gauge-marker"
-            x1="30"
-            y1="118"
-            x2="10"
-            y2="118"
-          />
-        </g>
-
-        <text
-          className="metric-gauge-value"
-          x="100"
-          y="100"
-          textAnchor="middle"
-        >
-          {value.toFixed(decimals)}
-        </text>
-
-        <text
-          className="metric-gauge-unit"
-          x="100"
-          y="123"
-          textAnchor="middle"
-        >
-          {unit}
-        </text>
-
-        <text
-          className="metric-gauge-limit"
-          x="20"
-          y="151"
-          textAnchor="start"
-        >
-          0
-        </text>
-
-        <text
-          className="metric-gauge-limit"
-          x="180"
-          y="151"
-          textAnchor="end"
-        >
-          {max}
-        </text>
-      </svg>
-    </article>
-  )
 }
 
 function App() {
@@ -436,187 +298,61 @@ function App() {
     </div>
   )
 
-  const renderJointHistoryChart = (selection: JointHistorySelection, updateSelection: (selection: JointHistorySelection) => void, compact = false) => {
-    const metric = getJointHistoryMetric(selection.metric, selection.jointIndex)
-    const jointName = telemetry.joints[selection.jointIndex]?.name ?? ('Joint ' + (selection.jointIndex + 1))
-    const fillId = `joint-history-fill-${selection.jointIndex}-${selection.metric}`
+  const renderJointHistoryChart = (
+    selection: JointHistorySelection,
+    updateSelection: (selection: JointHistorySelection) => void,
+    compact = false
+  ) => {
+    const metric = getJointHistoryMetric(
+      selection.metric,
+      selection.jointIndex
+    );
+
+    const jointName =
+      telemetry.joints[selection.jointIndex]?.name ??
+      `Joint ${selection.jointIndex + 1}`;
+
     const series = chartData.map((entry) => {
-      const joint = entry.joints?.[selection.jointIndex]
-      const rawValue = joint ? joint[selection.metric] : null
-      const value = rawValue === null ? null : selection.metric === 'torque' ? Math.abs(rawValue) : rawValue
-      return { timestampMs: entry.timestampMs, value }
-    })
+      const joint = entry.joints?.[selection.jointIndex];
+      const rawValue = joint ? joint[selection.metric] : null;
+      const value =
+        rawValue === null
+          ? null
+          : selection.metric === "torque"
+            ? Math.abs(rawValue)
+            : rawValue;
+
+      return {
+        timestampMs: entry.timestampMs,
+        value,
+      };
+    });
 
     return (
-      <article className={'joint-history-chart' + (compact ? ' joint-history-chart--compact' : '')}>
-        {compact && <div className="joint-history-chart__heading"><h3>{jointName + ' · ' + metric.label}</h3>{renderJointHistoryControls(selection, updateSelection)}</div>}
-        {chartData.length === 0 ? (
-          <p className="joint-history-chart__empty">Waiting for joint telemetry…</p>
-        ) : (
-          <div className="telemetry-chart joint-history-chart__plot">
-            <ResponsiveContainer
-              width="100%"
-              height={compact ? 260 : 340}
-              onResize={(width) => setJointHistoryChartWidth(width)}
-            >
-              <ComposedChart data={series} margin={{ top: 12, right: 2, bottom: 18, left: -20 }}>
-                <CartesianGrid stroke="#344452" strokeDasharray="3 3" vertical />
-                <XAxis
-                  dataKey="timestampMs"
-                  type="number"
-                  scale="time"
-                  domain={['dataMin', 'dataMax']}
-                  ticks={chartTicks}
-                  tick={({ x, y, payload, index }) => {
-                    if (index !== 0 && index !== 2 && index !== 4) return null
-
-                    return (
-                      <text
-                        x={x}
-                        y={y}
-                        dy={16}
-                        textAnchor={index === 0 ? 'start' : index === 4 ? 'end' : 'middle'}
-                        fill="#f1f5f9"
-                        fontSize={13}
-                        fontWeight={600}
-                      >
-                        {new Date(Number(payload.value)).toLocaleTimeString()}
-                      </text>
-                    )
-                  }}
-                  interval={0}
-                  axisLine={{ stroke: '#526477' }}
-                  tickLine={{ stroke: '#526477' }}
-                />
-                <YAxis
-                  type="number"
-                  domain={[0, metric.max]}
-                  ticks={metric.ticks}
-                  width={74}
-                  tickFormatter={(value) =>
-                    `${Number(value).toFixed(metric.decimals)} ${metric.unit}`
-                  }
-                  tick={{ fill: '#91a0ae', fontSize: 12 }}
-                  stroke="#526271"
-                />
-                <defs>
-                  <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={metric.color} stopOpacity={0.32} />
-                    <stop offset="100%" stopColor={metric.color} stopOpacity={0.04} />
-                  </linearGradient>
-                </defs>
-
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  name={metric.label}
-                  stroke={metric.color}
-                  strokeWidth={2}
-                  fill={`url(#${fillId})`}
-                  fillOpacity={1}
-                  connectNulls={false}
-                  isAnimationActive={false}
-                  activeDot={({ cx, cy, payload }) => {
-                    if (cx == null || cy == null || payload.value == null) return null
-
-                    const value = Number(payload.value).toFixed(metric.decimals)
-                    const label = `${value} ${metric.unit}`
-                    const width = 78
-                    const height = 34
-                    const plotLeft = 74 - 20
-                    const plotRight = jointHistoryChartWidth - 2
-
-                    const x = Math.max(
-                      plotLeft,
-                      Math.min(cx - width / 2, plotRight - width)
-                    )
-                    const y = cy - height - 16
-
-                    const pointerBaseX = Math.max(
-                      x + 18,
-                      Math.min(cx, x + width - 18)
-                    )
-
-                    const pointerBaseY = y + height
-                    const dx = cx - pointerBaseX
-                    const dy = cy - pointerBaseY
-                    const distance = Math.hypot(dx, dy)
-                    const pointerGap = 10
-
-                    const pointerTipX =
-                      distance > 0 ? cx - (dx / distance) * pointerGap : cx
-                    const pointerTipY =
-                      distance > 0 ? cy - (dy / distance) * pointerGap : cy
-
-                    return (
-                      <g pointerEvents="none">
-                        <path
-                          d={`
-          M ${x + 10} ${y}
-          H ${x + width - 10}
-          Q ${x + width} ${y} ${x + width} ${y + 10}
-          V ${y + height - 10}
-          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}
-          H ${pointerBaseX + 6}
-          L ${pointerTipX} ${pointerTipY}
-          L ${pointerBaseX - 6} ${y + height}
-          H ${x + 10}
-          Q ${x} ${y + height} ${x} ${y + height - 10}
-          V ${y + 10}
-          Q ${x} ${y} ${x + 10} ${y}
-          Z
-        `}
-                          fill="#182633"
-                          stroke={metric.color}
-                          strokeWidth={2}
-                          strokeLinejoin="round"
-                        />
-
-                        <text
-                          x={x + width / 2}
-                          y={y + 23}
-                          textAnchor="middle"
-                          fill="#f8fafc"
-                          fontSize={16}
-                          fontWeight={600}
-                        >
-                          {label}
-                        </text>
-
-                        <circle
-                          cx={cx}
-                          cy={cy}
-                          r={6}
-                          fill="#f8fafc"
-                          stroke={metric.color}
-                          strokeWidth={3}
-                        />
-                      </g>
-                    )
-                  }}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-
-            <div className="load-strip-row">
-              <span className="load-strip-label">Load</span>
-              <div className="load-strip" aria-label="Load mode over time">
-                {chartData.map((entry, index) => (
-                  <div
-                    key={`${entry.timestamp}-${index}`}
-                    className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}
-                    title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
+      <JointDiagnosticChart
+        jointName={jointName}
+        metric={metric}
+        series={series}
+        compact={compact}
+        chartTicks={chartTicks}
+        chartWidth={jointHistoryChartWidth}
+        onResize={setJointHistoryChartWidth}
+        controls={renderJointHistoryControls(
+          selection,
+          updateSelection
         )}
-      </article>
-    )
-  }
+      />
+    );
+  };
 
   const activeFaults = useRef<Map<string, string>>(new Map())
+
+  const [faultLimit, setFaultLimit] = useState<"all" | 10 | 20 | 50>(10)
+
+  const visibleFaults =
+    faultLimit === "all"
+      ? diagnosticHistory
+      : diagnosticHistory.slice(-faultLimit)
 
   const sendDemoThresholdCommand = (command: Record<string, unknown>) => {
     demoThresholdCommandTopic.current?.publish({
@@ -650,7 +386,12 @@ function App() {
         state: data.state,
         servoState: data.servo_state,
         loadMode: String(data.load_mode ?? 'IDLE').toUpperCase(),
-        joints: Array.isArray(data.joints) ? data.joints as JointTelemetry[] : [],
+        joints: Array.isArray(data.joints)
+          ? data.joints.map((joint: any) => ({
+            ...joint,
+            torque: Number(joint.torqueNm ?? 0),
+          }))
+          : [],
       })
 
       setLastTelemetryUpdate(new Date())
@@ -666,7 +407,12 @@ function App() {
           robotPowerW: data.robot_power_w,
           vibration: data.vibration,
           loadMode: data.load_mode,
-          joints: Array.isArray(data.joints) ? data.joints as JointTelemetry[] : [],
+          joints: Array.isArray(data.joints)
+            ? data.joints.map((joint: any) => ({
+              ...joint,
+              torque: Number(joint.torqueNm ?? 0),
+            }))
+            : [],
         },
       ])
     })
@@ -872,18 +618,12 @@ function App() {
             <div className="robot-status">
               <span className="status-indicator"></span>
               Robot status: {telemetry.state}
-              <span className={`diagnostic-badge ${diagnostics.status.toLowerCase()}`}>
-                {diagnostics.status}
-              </span>
+              <StatusBadge status={diagnostics.status} />
             </div>
 
             <div className="overview-load-row">
               <span className="overview-load-label">Load</span>
-              <span
-                className={`overview-load-tag overview-load-tag--${(telemetry.loadMode || 'IDLE').toLowerCase()}`}
-              >
-                {telemetry.loadMode || 'IDLE'}
-              </span>
+              <StatusBadge status={telemetry.loadMode || 'IDLE'} />
             </div>
 
             <div className="connection-status">
@@ -985,10 +725,10 @@ function App() {
                 description="Selected joint motor current"
                 value={selectedJoint?.current ?? 0}
                 unit="A"
-                max={jointCurrentGaugeMaxA}
+                max={2}
                 decimals={1}
-                warningAt={4.5}
-                criticalAt={6}
+                warningAt={1.4}
+                criticalAt={1.8}
               />
 
               <GaugeCard
@@ -1078,179 +818,34 @@ function App() {
               <h3>Temperature</h3>
 
               <div className="diagnostic-chart-with-load">
-                <ResponsiveContainer
-                  width="100%"
+                <DiagnosticChart
+                  data={chartData}
+                  dataKey="temperature"
+                  name="Temperature"
+                  color="#ff765e"
+                  gradientId="temperatureFill"
                   height={260}
-                  onResize={(width) => setTemperatureChartWidth(width)}
-                >
-                  <ComposedChart data={chartData}>
-                    <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />
-                    <XAxis
-                      dataKey="timestampMs"
-                      type="number"
-                      scale="time"
-                      domain={['dataMin', 'dataMax']}
-                      ticks={
-                        chartData.length > 1
-                          ? Array.from({ length: 5 }, (_, i) => {
-                            const first = chartData[0].timestampMs
-                            const last = chartData[chartData.length - 1].timestampMs
-                            return first + ((last - first) * i) / 4
-                          })
-                          : chartData.map((entry) => entry.timestampMs)
-                      }
-                      tick={({ x, y, payload, index }) => {
-                        const lastIndex = 4
-                        const anchor =
-                          index === 0 ? 'start' : index === lastIndex ? 'end' : 'middle'
-
-                        return (
-                          <text
-                            x={x}
-                            y={y}
-                            dy={16}
-                            textAnchor={anchor}
-                            fill="#f1f5f9"
-                            fontSize={13}
-                            fontWeight={600}
-
-                          >
-                            {new Date(Number(payload.value)).toLocaleTimeString()}
-                          </text>
-                        )
-                      }} interval={0}
-                      axisLine={{ stroke: "#526477" }}
-                      tickLine={{ stroke: "#526477" }}
+                  yAxisWidth={60}
+                  yDomain={[0, 100]}
+                  yTicks={[0, 20, 40, 60, 80, 100]}
+                  unit=" °C"
+                  onResize={setTemperatureChartWidth}
+                  xTickMode="all"
+                  renderActiveDot={({ cx, cy, payload }) => (
+                    <IndicatorBubble
+                      cx={cx}
+                      cy={cy}
+                      chartWidth={temperatureChartWidth}
+                      value={payload.temperature}
+                      unit="°C"
+                      bubbleColor="#a34f59"
+                      pointColor="#ff765e"
+                      decimals={1}
                     />
+                  )}
+                />
+                <LoadStrip chartData={chartData} />
 
-                    <YAxis
-                      width={60}
-                      unit=" °C"
-                      domain={[0, 100]}
-                      ticks={[0, 20, 40, 60, 80, 100]}
-                      tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}
-                      axisLine={{ stroke: "#526477" }}
-                      tickLine={{ stroke: "#526477" }}
-                    />
-
-                    <defs>
-                      <linearGradient id="temperatureFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#ff765e" stopOpacity={0.38} />
-                        <stop offset="100%" stopColor="#ff765e" stopOpacity={0.06} />
-                      </linearGradient>
-                    </defs>
-
-                    <Area
-                      type="monotone"
-                      dataKey="temperature"
-                      name="Temperature"
-                      stroke="none"
-                      fill="url(#temperatureFill)"
-                      isAnimationActive={false}
-                    />
-
-                    <Line
-                      type="monotone"
-                      dataKey="temperature"
-                      name="Temperature"
-                      stroke="#ff765e"
-                      strokeWidth={3}
-                      dot={false}
-                      activeDot={({ cx, cy, payload }) => {
-                        if (cx == null || cy == null) return null
-
-                        const value = Number(payload.temperature).toFixed(1)
-                        const width = 78
-                        const height = 34
-                        const plotLeft = 65
-                        const plotRight = temperatureChartWidth - 5
-
-                        const x = Math.max(
-                          plotLeft,
-                          Math.min(cx - width / 2, plotRight - width)
-                        )
-
-                        const pointerBaseX = Math.max(
-                          x + 18,
-                          Math.min(cx, x + width - 18)
-                        )
-
-                        const y = cy - height - 16
-
-                        const pointerBaseY = y + height
-                        const dx = cx - pointerBaseX
-                        const dy = cy - pointerBaseY
-                        const distance = Math.hypot(dx, dy)
-                        const pointerGap = 10
-
-                        const pointerTipX =
-                          distance > 0 ? cx - (dx / distance) * pointerGap : cx
-                        const pointerTipY =
-                          distance > 0 ? cy - (dy / distance) * pointerGap : cy
-
-                        return (
-                          <g pointerEvents="none">
-                            <path
-                              d={`
-          M ${x + 10} ${y}
-          H ${x + width - 10}
-          Q ${x + width} ${y} ${x + width} ${y + 10}
-          V ${y + height - 10}
-          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}
-          H ${pointerBaseX + 6}
-          L ${pointerTipX} ${pointerTipY}
-          L ${pointerBaseX - 6} ${y + height}
-          H ${x + 10}
-          Q ${x} ${y + height} ${x} ${y + height - 10}
-          V ${y + 10}
-          Q ${x} ${y} ${x + 10} ${y}
-          Z
-        `}
-                              fill="#182633"
-                              stroke="#a34f59"
-                              strokeWidth={2}
-                              strokeLinejoin="round"
-                            />
-
-                            <text
-                              x={x + width / 2}
-                              y={y + 23}
-                              textAnchor="middle"
-                              fill="#f8fafc"
-                              fontSize={16}
-                              fontWeight={600}
-                            >
-                              {value} °C
-                            </text>
-
-                            <circle
-                              cx={cx}
-                              cy={cy}
-                              r={6}
-                              fill="#f8fafc"
-                              stroke="#ff765e"
-                              strokeWidth={3}
-                            />
-                          </g>
-                        )
-                      }}
-                      isAnimationActive={false}
-                    />
-                  </ComposedChart>
-                </ResponsiveContainer>
-
-                <div className="load-strip-row">
-                  <span className="load-strip-label">Load</span>
-                  <div className="load-strip" aria-label="Load mode over time">
-                    {chartData.map((entry, index) => (
-                      <div
-                        key={`${entry.timestamp}-${index}`}
-                        className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}
-                        title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}
-                      />
-                    ))}
-                  </div>
-                </div>
               </div>
             </section>
 
@@ -1259,179 +854,35 @@ function App() {
                 <h3>Motor power</h3>
 
                 <div className="diagnostic-chart-with-load">
-                  <ResponsiveContainer
-                    width="100%"
+                  <DiagnosticChart
+                    data={chartData}
+                    dataKey="robotPowerW"
+                    name="Motor current"
+                    color="#457b9d"
+                    gradientId="currentFill"
                     height={180}
-                    onResize={(width) => setCurrentChartWidth(width)}
-                  >
-                    <ComposedChart data={chartData}>
-                      <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />
-
-                      <XAxis
-                        dataKey="timestampMs"
-                        type="number"
-                        scale="time"
-                        domain={["dataMin", "dataMax"]}
-                        ticks={
-                          chartData.length > 1
-                            ? Array.from({ length: 5 }, (_, i) => {
-                              const first = chartData[0].timestampMs
-                              const last = chartData[chartData.length - 1].timestampMs
-                              return first + ((last - first) * i) / 4
-                            })
-                            : chartData.map((entry) => entry.timestampMs)
-                        }
-                        tick={({ x, y, payload, index }) => {
-                          if (index !== 0 && index !== 2 && index !== 4) return null
-
-                          const anchor = index === 0 ? "start" : index === 4 ? "end" : "middle"
-
-                          return (
-                            <text
-                              x={x}
-                              y={y}
-                              dy={16}
-                              textAnchor={anchor}
-                              fill="#f1f5f9"
-                              fontSize={13}
-                              fontWeight={600}
-                            >
-                              {new Date(Number(payload.value)).toLocaleTimeString()}
-                            </text>
-                          )
-                        }}
-                        interval={0}
-                        axisLine={{ stroke: "#526477" }}
-                        tickLine={{ stroke: "#526477" }}
+                    yAxisWidth={60}
+                    yDomain={[0, 600]}
+                    yTicks={[0, 100, 200, 300, 400, 500, 600]}
+                    unit=" W"
+                    onResize={setCurrentChartWidth}
+                    xTickMode="ends-and-middle"
+                    renderActiveDot={({ cx, cy, payload }) => (
+                      <IndicatorBubble
+                        cx={cx}
+                        cy={cy}
+                        chartWidth={currentChartWidth}
+                        value={payload.robotPowerW}
+                        unit="W"
+                        bubbleColor="#457b9d"
+                        pointColor="#457b9d"
+                        decimals={0}
+                        minY={8}
                       />
+                    )}
+                  />
+                  <LoadStrip chartData={chartData} />
 
-                      <YAxis
-                        width={60}
-                        domain={[0, 600]}
-                        ticks={[0, 100, 200, 300, 400, 500, 600]}
-                        unit=" W"
-                        tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}
-                        axisLine={{ stroke: "#526477" }}
-                        tickLine={{ stroke: "#526477" }}
-                      />
-
-                      <defs>
-                        <linearGradient id="currentFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#457b9d" stopOpacity={0.38} />
-                          <stop offset="100%" stopColor="#457b9d" stopOpacity={0.06} />
-                        </linearGradient>
-                      </defs>
-
-                      <Area
-                        type="monotone"
-                        dataKey="robotPowerW"
-                        name="Motor power"
-                        stroke="none"
-                        fill="url(#currentFill)"
-                        isAnimationActive={false}
-                      />
-
-                      <Line
-                        type="monotone"
-                        dataKey="robotPowerW"
-                        name="Motor current"
-                        stroke="#457b9d"
-                        strokeWidth={3}
-                        dot={false}
-                        activeDot={({ cx, cy, payload }) => {
-                          if (cx == null || cy == null) return null
-
-                          const value = Number(payload.robotPowerW).toFixed(0)
-                          const width = 78
-                          const height = 34
-                          const plotLeft = 65
-                          const plotRight = currentChartWidth - 5
-
-                          const x = Math.max(
-                            plotLeft,
-                            Math.min(cx - width / 2, plotRight - width)
-                          )
-
-                          const pointerBaseX = Math.max(
-                            x + 18,
-                            Math.min(cx, x + width - 18)
-                          )
-
-                          const y = Math.max(8, cy - height - 16)
-
-                          const pointerBaseY = y + height
-                          const dx = cx - pointerBaseX
-                          const dy = cy - pointerBaseY
-                          const distance = Math.hypot(dx, dy)
-                          const pointerGap = 10
-
-                          const pointerTipX =
-                            distance > 0 ? cx - (dx / distance) * pointerGap : cx
-                          const pointerTipY =
-                            distance > 0 ? cy - (dy / distance) * pointerGap : cy
-
-                          return (
-                            <g pointerEvents="none">
-                              <circle
-                                cx={cx}
-                                cy={cy}
-                                r={6}
-                                fill="#f8fafc"
-                                stroke="#457b9d"
-                                strokeWidth={3}
-                              />
-                              <path
-                                d={`
-          M ${x + 10} ${y}
-          H ${x + width - 10}
-          Q ${x + width} ${y} ${x + width} ${y + 10}
-          V ${y + height - 10}
-          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}
-          H ${pointerBaseX + 6}
-          L ${pointerTipX} ${pointerTipY}
-          L ${pointerBaseX - 6} ${y + height}
-          H ${x + 10}
-          Q ${x} ${y + height} ${x} ${y + height - 10}
-          V ${y + 10}
-          Q ${x} ${y} ${x + 10} ${y}
-          Z
-        `}
-                                fill="#182633"
-                                stroke="#457b9d"
-                                strokeWidth={2}
-                                strokeLinejoin="round"
-                              />
-
-                              <text
-                                x={x + width / 2}
-                                y={y + 23}
-                                textAnchor="middle"
-                                fill="#f8fafc"
-                                fontSize={16}
-                                fontWeight={600}
-                              >
-                                {value} W
-                              </text>
-                            </g>
-                          )
-                        }}
-                        isAnimationActive={false}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-
-                  <div className="load-strip-row">
-                    <span className="load-strip-label">Load</span>
-                    <div className="load-strip" aria-label="Load mode over time">
-                      {chartData.map((entry, index) => (
-                        <div
-                          key={`${entry.timestamp}-${index}`}
-                          className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}
-                          title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
                 </div>
               </section>
 
@@ -1439,180 +890,34 @@ function App() {
                 <h3>Vibration</h3>
 
                 <div className="diagnostic-chart-with-load">
-                  <ResponsiveContainer
-                    width="100%"
+                  <DiagnosticChart
+                    data={chartData}
+                    dataKey="vibration"
+                    name="Vibration"
+                    color="#6a994e"
+                    gradientId="vibrationFill"
                     height={180}
-                    onResize={(width) => setVibrationChartWidth(width)}
-                  >
-                    <ComposedChart data={chartData}>
-                      <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />
-
-                      <XAxis
-                        dataKey="timestampMs"
-                        type="number"
-                        scale="time"
-                        domain={["dataMin", "dataMax"]}
-                        ticks={
-                          chartData.length > 1
-                            ? Array.from({ length: 5 }, (_, i) => {
-                              const first = chartData[0].timestampMs
-                              const last = chartData[chartData.length - 1].timestampMs
-                              return first + ((last - first) * i) / 4
-                            })
-                            : chartData.map((entry) => entry.timestampMs)
-                        }
-                        tick={({ x, y, payload, index }) => {
-                          if (index !== 0 && index !== 2 && index !== 4) return null
-
-                          const anchor = index === 0 ? "start" : index === 4 ? "end" : "middle"
-
-                          return (
-                            <text
-                              x={x}
-                              y={y}
-                              dy={16}
-                              textAnchor={anchor}
-                              fill="#f1f5f9"
-                              fontSize={13}
-                              fontWeight={600}
-                            >
-                              {new Date(Number(payload.value)).toLocaleTimeString()}
-                            </text>
-                          )
-                        }}
-                        interval={0}
-                        axisLine={{ stroke: "#526477" }}
-                        tickLine={{ stroke: "#526477" }}
+                    yAxisWidth={61}
+                    yDomain={[0, 5]}
+                    yTicks={[0, 1, 3, 5]}
+                    yTickFormatter={(value) => `${value} mm/s`}
+                    onResize={setVibrationChartWidth}
+                    xTickMode="ends-and-middle"
+                    renderActiveDot={({ cx, cy, payload }) => (
+                      <IndicatorBubble
+                        cx={cx}
+                        cy={cy}
+                        chartWidth={vibrationChartWidth}
+                        value={payload.vibration}
+                        unit="mm/s"
+                        bubbleColor="#6a994e"
+                        pointColor="#6a994e"
+                        decimals={1}
                       />
+                    )}
+                  />
+                  <LoadStrip chartData={chartData} />
 
-                      <YAxis
-                        width={61}
-                        domain={[0, 5]}
-                        ticks={[0, 1, 3, 5]}
-                        tickFormatter={(value) => `${value} mm/s`}
-                        tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}
-                        axisLine={{ stroke: "#526477" }}
-                        tickLine={{ stroke: "#526477" }}
-                      />
-
-                      <defs>
-                        <linearGradient id="vibrationFill" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#6a994e" stopOpacity={0.38} />
-                          <stop offset="100%" stopColor="#6a994e" stopOpacity={0.06} />
-                        </linearGradient>
-                      </defs>
-
-                      <Area
-                        type="monotone"
-                        dataKey="vibration"
-                        name="Vibration"
-                        stroke="none"
-                        fill="url(#vibrationFill)"
-                        isAnimationActive={false}
-                      />
-
-                      <Line
-                        type="monotone"
-                        dataKey="vibration"
-                        name="Vibration"
-                        stroke="#6a994e"
-                        strokeWidth={3}
-                        dot={false}
-                        activeDot={({ cx, cy, payload }) => {
-                          if (cx == null || cy == null) return null
-
-                          const value = Number(payload.vibration).toFixed(1)
-                          const width = 78
-                          const height = 34
-                          const plotLeft = 65
-                          const plotRight = vibrationChartWidth - 5
-
-                          const x = Math.max(
-                            plotLeft,
-                            Math.min(cx - width / 2, plotRight - width)
-                          )
-
-                          const pointerBaseX = Math.max(
-                            x + 18,
-                            Math.min(cx, x + width - 18)
-                          )
-
-                          const y = cy - height - 16
-
-                          const pointerBaseY = y + height
-                          const dx = cx - pointerBaseX
-                          const dy = cy - pointerBaseY
-                          const distance = Math.hypot(dx, dy)
-                          const pointerGap = 10
-
-                          const pointerTipX =
-                            distance > 0 ? cx - (dx / distance) * pointerGap : cx
-                          const pointerTipY =
-                            distance > 0 ? cy - (dy / distance) * pointerGap : cy
-
-                          return (
-                            <g pointerEvents="none">
-                              <path
-                                d={`
-          M ${x + 10} ${y}
-          H ${x + width - 10}
-          Q ${x + width} ${y} ${x + width} ${y + 10}
-          V ${y + height - 10}
-          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}
-          H ${pointerBaseX + 6}
-          L ${pointerTipX} ${pointerTipY}
-          L ${pointerBaseX - 6} ${y + height}
-          H ${x + 10}
-          Q ${x} ${y + height} ${x} ${y + height - 10}
-          V ${y + 10}
-          Q ${x} ${y} ${x + 10} ${y}
-          Z
-        `}
-                                fill="#182633"
-                                stroke="#6a994e"
-                                strokeWidth={2}
-                                strokeLinejoin="round"
-                              />
-
-                              <text
-                                x={x + width / 2}
-                                y={y + 23}
-                                textAnchor="middle"
-                                fill="#f8fafc"
-                                fontSize={16}
-                                fontWeight={600}
-                              >
-                                {value} mm/s
-                              </text>
-
-                              <circle
-                                cx={cx}
-                                cy={cy}
-                                r={6}
-                                fill="#f8fafc"
-                                stroke="#6a994e"
-                                strokeWidth={3}
-                              />
-                            </g>
-                          )
-                        }}
-                        isAnimationActive={false}
-                      />
-                    </ComposedChart>
-                  </ResponsiveContainer>
-
-                  <div className="load-strip-row">
-                    <span className="load-strip-label">Load</span>
-                    <div className="load-strip" aria-label="Load mode over time">
-                      {chartData.map((entry, index) => (
-                        <div
-                          key={`${entry.timestamp}-${index}`}
-                          className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}
-                          title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
                 </div>
               </section>
             </div>
@@ -1641,75 +946,107 @@ function App() {
                 </div>
               )}
             </section>
-            <h3>Fault history</h3>
 
-            {diagnosticHistory.length === 0 ? (
-              <p>Waiting for diagnostic updates from ROS...</p>
-            ) : (
-              <table className="fault-history-table">                <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Event</th>
-                  <th>Status</th>
-                  <th>Fault duration</th>
-                </tr>
-              </thead>
+            <section className="fault-history-section">
+              <div className="fault-history-header">
+                <h2>Fault history</h2>
 
-                <tbody>
-                  {diagnosticHistory.map((entry, index) => {
-                    const entryDate = new Date(entry.timestamp).toLocaleDateString()
-                    const previousDate =
-                      index > 0
-                        ? new Date(
-                          diagnosticHistory[index - 1].timestamp
-                        ).toLocaleDateString()
-                        : null
+                <label className="fault-limit-control">
+                  Show
+                  <select
+                    value={faultLimit}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      setFaultLimit(
+                        value === "all" ? "all" : (Number(value) as 10 | 20 | 50)
+                      )
+                    }}
+                  >
+                    <option value="all">All</option>
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                  </select>
+                  latest faults
+                </label>
+              </div>
 
-                    return (
-                      <Fragment key={`fault-${index}`}>
-                        {entryDate !== previousDate && (
-                          <tr>
-                            <th colSpan={4}>{entryDate}</th>
+              {visibleFaults.length === 0 ? (
+                <p>Waiting for diagnostic updates from ROS...</p>
+              ) : (
+                <div className="fault-history-table-frame">
+                  <table className="fault-history-table fault-history-table-header">
+                    <colgroup>
+                      <col className="fault-col-time" />
+                      <col className="fault-col-event" />
+                      <col className="fault-col-status" />
+                      <col className="fault-col-duration" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th>Time</th>
+                        <th>Event</th>
+                        <th>Status</th>
+                        <th>Fault duration</th>
+                      </tr>
+                    </thead>
+                  </table>
+
+                  <div className="fault-history-date">
+                    {visibleFaults.length > 0
+                      ? new Date(visibleFaults[0].timestamp).toLocaleDateString()
+                      : ""}
+                  </div>
+
+                  <div className="fault-history-scroll">
+                    <table className="fault-history-table fault-history-table-body">
+                      <colgroup>
+                        <col className="fault-col-time" />
+                        <col className="fault-col-event" />
+                        <col className="fault-col-status" />
+                        <col className="fault-col-duration" />
+                      </colgroup>
+
+                      <tbody>
+                        {visibleFaults.map((entry, index) => (
+                          <tr key={`fault-${entry.timestamp}-${index}`}>
+                            <td>{new Date(entry.timestamp).toLocaleTimeString()}</td>
+                            <td>{entry.event}</td>
+                            <td>
+                              <span className={`fault-status ${entry.status.toLowerCase()}`}>
+                                {entry.status === "WARNING" && (
+                                  <span className="fault-status-icon">
+                                    <TriangleAlert size={18} strokeWidth={2.2} />
+                                  </span>
+                                )}
+                                {entry.status === "CRITICAL" && (
+                                  <span className="fault-status-icon">
+                                    <CircleAlert size={18} strokeWidth={2.2} />
+                                  </span>
+                                )}
+                                {entry.status === "OK" && (
+                                  <span className="fault-status-icon">
+                                    <CircleCheck size={18} strokeWidth={2.2} />
+                                  </span>
+                                )}
+                                {entry.status}
+                              </span>
+                            </td>
+                            <td>
+                              {entry.faultDuration === null
+                                ? "—"
+                                : `${Math.floor(entry.faultDuration / 60000)} min ${Math.floor(
+                                  (entry.faultDuration % 60000) / 1000
+                                )} sec`}
+                            </td>
                           </tr>
-                        )}
-
-                        <tr>
-                          <td>{new Date(entry.timestamp).toLocaleTimeString()}</td>
-                          <td>{entry.event}</td>
-                          <td>
-                            <span className={`fault-status ${entry.status.toLowerCase()}`}>
-                              {entry.status === 'WARNING' && (
-                                <span className="fault-status-icon">
-                                  <TriangleAlert size={18} strokeWidth={2.2} />
-                                </span>
-                              )}
-                              {entry.status === 'CRITICAL' && (
-                                <span className="fault-status-icon">
-                                  <CircleAlert size={18} strokeWidth={2.2} />
-                                </span>
-                              )}
-                              {entry.status === 'OK' && (
-                                <span className="fault-status-icon">
-                                  <CircleCheck size={18} strokeWidth={2.2} />
-                                </span>
-                              )}
-                              {entry.status}
-                            </span>
-                          </td>                          <td>
-                            {entry.faultDuration === null
-                              ? '—'
-                              : `${Math.floor(entry.faultDuration / 60000)} min ${Math.floor(
-                                (entry.faultDuration % 60000) / 1000
-                              )} sec`}
-                          </td>
-                        </tr>
-                      </Fragment>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
-
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </section>
           </section>
         )}
 

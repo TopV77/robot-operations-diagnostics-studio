@@ -990,3 +990,122 @@ header span {
   .joint-history-chart__controls select { width: 100%; min-width: 0; }
   .joint-history-chart__plot, .joint-history-chart--compact .joint-history-chart__plot { height: 250px; }
 }
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid;
+  border-radius: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.status-badge--normal {
+  color: #56c878;
+  background: rgba(25, 100, 65, 0.35);
+  border-color: #26734f;
+}
+
+.status-badge--warning {
+  color: #f3b84b;
+  background: rgba(120, 78, 20, 0.3);
+  border-color: #d99520;
+}
+
+.status-badge--critical {
+  color: #ff7777;
+  background: rgba(120, 35, 35, 0.3);
+  border-color: #c94b4b;
+}
+
+.status-badge--idle {
+  color: #aab4c3;
+  background: rgba(100, 116, 139, 0.18);
+  border-color: #64748b;
+}
+
+.status-badge--heavy {
+  color: #f3b84b;
+  background: rgba(120, 78, 20, 0.3);
+  border-color: #d99520;
+}
+
+.fault-history-header {
+  margin-top: 32px;
+}
+
+.fault-limit-control {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fault-history-table-frame {
+  width: 100%;
+  border: 1px solid #33495b;
+  border-radius: 12px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.fault-history-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.fault-col-time {
+  width: 17%;
+}
+
+.fault-col-event {
+  width: 43%;
+}
+
+.fault-col-status {
+  width: 21%;
+}
+
+.fault-col-duration {
+  width: 19%;
+}
+
+.fault-history-table-header th {
+  background: #182633;
+  border-bottom: 1px solid #33495b;
+  text-align: left;
+}
+
+.fault-history-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.fault-history-date {
+  padding: 16px 24px;
+  color: #aab8c5;
+  font-weight: 600;
+  background: #182633;
+  border-bottom: 1px solid #33495b;
+}
+
+.fault-history-table-header,
+.fault-history-table-header th {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.fault-history-table-body {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.fault-history-table-body tbody tr:first-child,
+.fault-history-table-body tbody tr:first-child td:first-child,
+.fault-history-table-body tbody tr:first-child td:last-child {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
