@@ -236,7 +236,6 @@ header span {
   font-size: 18px;
 }
 
-/* Chart + load strip */
 .diagnostic-chart-with-load {
   width: 100%;
   min-width: 0;
@@ -318,6 +317,32 @@ header span {
 
 .load-heavy {
   background: #ff922e;
+}
+
+.joint-history-chart__plot .load-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.joint-history-chart__plot .load-strip-label {
+  flex: 0 0 42px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.joint-history-chart__plot .load-strip {
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+  display: flex;
+  overflow: hidden;
+  border-radius: 2.5px;
+  margin-left: 4px;
+  margin-right: 2px;
 }
 
 @media (max-width: 700px) {
@@ -490,8 +515,46 @@ header span {
 .overview-gauge-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 18px;
   gap: 18px;
   align-items: stretch;
+}
+
+.overview-load-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: #aab8c5;
+}
+
+.overview-load-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.overview-load-tag--idle {
+  color: #78b9ff;
+  background: #193550;
+  border-color: #32618a;
+}
+
+.overview-load-tag--normal {
+  color: #55d18a;
+  background: #18392e;
+  border-color: #28694b;
+}
+
+.overview-load-tag--heavy {
+  color: #ffd166;
+  background: #49391e;
+  border-color: #94702e;
 }
 
 .metric-gauge-card {
@@ -599,6 +662,66 @@ header span {
   }
 }
 
+.metric-gauge-card__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.metric-gauge-card__heading h3 {
+  margin: 0;
+}
+
+.metric-gauge-card__status {
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.metric-gauge-card__status--normal {
+  color: #4fc47b;
+}
+
+.metric-gauge-card__status--warning {
+  color: #f5a623;
+}
+
+.metric-gauge-card__status--critical {
+  color: #ef6262;
+}
+
+.metric-gauge-card--warning {
+  border-color: #f5a623;
+}
+
+.metric-gauge-card--critical {
+  border-color: #ef6262;
+}
+
+.joint-gauge-selector {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 12px;
+}
+
+.joint-gauge-selector label {
+  color: #aab7c4;
+}
+
+.joint-gauge-selector select {
+  padding: 8px 12px;
+  color: #e8edf2;
+  background: #111820;
+  border: 1px solid #526271;
+  border-radius: 6px;
+  font: inherit;
+}
+
 .telemetry-page > h2 {
   margin-bottom: 22px;
 }
@@ -680,17 +803,32 @@ header span {
   border-color: #e6a14c;
 }
 
-.telemetry-metric-heading {
+.metric-card-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
 }
 
-.telemetry-metric-heading h3 {
+.metric-card-heading h3 {
   margin: 0;
   color: #e8edf2;
   font-size: 17px;
+}
+
+.metric-card-heading--joint {
+  justify-content: center;
+  text-align: center;
+}
+
+.metric-gauge-subheading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 8px;
+  padding: 0 12px;
 }
 
 .metric-warning,
@@ -794,4 +932,61 @@ header span {
   .telemetry-chart {
     height: 210px;
   }
+}
+
+/* Joint history selector and chart layout */
+.joint-history-panel {
+  margin-top: 28px;
+  padding: 22px;
+  background: #192631;
+  border: 1px solid #344452;
+  border-radius: 12px;
+}
+.joint-history-panel__toolbar {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(320px, 560px);
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+.joint-history-panel__toolbar > h2 { margin: 0; text-align: center; flex: 0 0 auto; white-space: nowrap; }
+.joint-history-panel__toolbar > h2 span { color: #91a0ae; font-size: 0.72em; font-weight: 400; }
+.joint-history-panel__layout-toggle {
+  display: grid; place-items: center; width: 42px; height: 42px; padding: 8px;
+  color: #e8edf2; background: #202d39; border: 1px solid #526271; border-radius: 8px; cursor: pointer;
+}
+.joint-history-panel__layout-toggle:hover,
+.joint-history-panel__layout-toggle:focus-visible { border-color: #91a0ae; }
+.joint-history-panel__layout-toggle svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.joint-history-chart { min-width: 0; }
+.joint-history-chart__heading { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-width: 0; }
+.joint-history-chart__heading h3 { margin: 0; font-size: 1.05rem; }
+.joint-history-chart__controls { display: flex; justify-content: flex-end; gap: 10px; }
+.joint-history-chart__controls select {
+  min-width: 138px; padding: 8px 34px 8px 12px; color: #e8edf2; background: #111820;
+  border: 1px solid #526271; border-radius: 6px; font: inherit;
+}
+.joint-history-panel__split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.joint-history-chart--compact { padding: 16px; background: #202d39; border: 1px solid #344452; border-radius: 10px; }
+.joint-history-chart--compact .joint-history-chart__heading { flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; }
+.joint-history-chart--compact .joint-history-chart__controls { flex-wrap: wrap; }
+.joint-history-chart--compact .joint-history-chart__controls select { min-width: 140px; }
+.joint-history-chart__plot { height: 360px; }
+.joint-history-chart--compact .joint-history-chart__plot { height: 280px; }
+.joint-history-chart__empty { padding: 36px 12px; color: #91a0ae; text-align: center; }
+@media (max-width: 900px) {
+  .joint-history-panel__toolbar { grid-template-columns: 44px minmax(0, 1fr); }
+  .joint-history-panel__toolbar > h2 { text-align: right; }
+  .joint-history-panel__toolbar > .joint-history-chart__controls { grid-column: 1 / -1; }
+  .joint-history-panel__split-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .joint-history-panel { padding: 14px; }
+  .joint-history-panel__toolbar { grid-template-columns: 42px 1fr; gap: 10px; }
+  .joint-history-panel__toolbar > h2 { font-size: 1.15rem; }
+  .joint-history-panel__toolbar > .joint-history-chart__controls,
+  .joint-history-chart--compact .joint-history-chart__controls { width: 100%; }
+  .joint-history-chart__controls label { flex: 1 1 0; min-width: 0; }
+  .joint-history-chart__controls select { width: 100%; min-width: 0; }
+  .joint-history-chart__plot, .joint-history-chart--compact .joint-history-chart__plot { height: 250px; }
 }

@@ -6,22 +6,51 @@ import { Area, ComposedChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveConta
 import { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"
 import './App.css'
 
+interface JointTelemetry {
+  name: string
+  state: string
+  load: number
+  temperature: number
+  current: number
+  torque: number
+  vibration: number
+}
+
 interface Telemetry {
   temperature: number
-  motorCurrent: number
+  robotPowerW: number
   vibration: number
   state: string
   servoState: 'ON' | 'OFF'
+  loadMode: string
+  joints: JointTelemetry[]
 }
 
 interface TelemetryHistoryEntry {
   timestamp: string
   temperature: number
-  motorCurrent: number
+  robotPowerW: number
   vibration: number
   loadMode: string
+  joints: JointTelemetry[]
 }
 
+
+type JointHistoryMetric = 'temperature' | 'current' | 'torque'
+
+interface JointHistorySelection {
+  jointIndex: number
+  metric: JointHistoryMetric
+}
+
+type JointHistoryMetricConfig = {
+  label: string
+  unit: string
+  color: string
+  max: number
+  ticks: number[]
+  decimals: number
+}
 
 interface Diagnostics {
   status: string
@@ -37,33 +66,53 @@ interface DiagnosticHistoryEntry {
 
 interface AlertThresholds {
   temperature: number
-  motorCurrent: number
+  robotPowerW: number
   vibration: number
+}
+
+interface DemoThresholdStatus {
+  demo_only: boolean
+  active: boolean
+  thresholds: AlertThresholds
+  baseline: AlertThresholds
+  seconds_remaining: number
 }
 
 const DEFAULT_ALERT_THRESHOLDS: AlertThresholds = {
   temperature: 70,
-  motorCurrent: 4.5,
+  robotPowerW: 400,
   vibration: 0.3,
 }
 
 interface GaugeCardProps {
   title: string
   description: string
+  metricLabel?: string
   value: number
   unit: string
   max: number
   decimals: number
+  warningAt: number
+  criticalAt: number
 }
 
 function GaugeCard({
   title,
   description,
+  metricLabel,
   value,
   unit,
   max,
   decimals,
+  warningAt,
+  criticalAt
 }: GaugeCardProps) {
+  const status =
+    value >= criticalAt ? 'critical' :
+      value >= warningAt ? 'warning' :
+        'normal'
+
+  const statusLabel = status.toUpperCase()
   const safeValue = Number.isFinite(value)
     ? Math.max(0, Math.min(value, max))
     : 0
@@ -75,8 +124,20 @@ function GaugeCard({
     .replace(/\s+/g, '-')}`
 
   return (
-    <article className="metric-gauge-card">
-      <h3>{title}</h3>
+    <article className={`metric-gauge-card metric-gauge-card--${status}`}>
+      <div className={`metric-card-heading${metricLabel ? ' metric-card-heading--joint' : ''}`}>
+        <h3>{title}</h3>
+        {!metricLabel && (
+          <span className={`metric-${status}`}>{statusLabel}</span>
+        )}
+      </div>
+
+      {metricLabel && (
+        <div className="metric-gauge-subheading">
+          <span>{metricLabel}</span>
+          <span className={`metric-${status}`}>{statusLabel}</span>
+        </div>
+      )}
       <p className="metric-gauge-description">{description}</p>
 
       <svg
@@ -170,10 +231,12 @@ function GaugeCard({
 function App() {
   const [telemetry, setTelemetry] = useState<Telemetry>({
     temperature: 42.0,
-    motorCurrent: 3.2,
+    robotPowerW: 290,
     vibration: 0.15,
     state: 'RUNNING',
-    servoState: 'ON'
+    servoState: 'ON',
+    loadMode: "IDLE",
+    joints: []
   })
 
   const [lastTelemetryUpdate, setLastTelemetryUpdate] = useState<Date | null>(null)
@@ -188,6 +251,16 @@ function App() {
     status: 'WAITING',
     faults: [],
   })
+  const [demoThresholdStatus, setDemoThresholdStatus] = useState<DemoThresholdStatus | null>(null)
+  const [demoSecondsRemaining, setDemoSecondsRemaining] = useState(0)
+  const demoThresholdCommandTopic = useRef<ROSLIB.Topic | null>(null)
+
+  const [selectedJointIndex, setSelectedJointIndex] = useState(0)
+  const [isJointHistorySplit, setIsJointHistorySplit] = useState(false)
+  const [jointHistoryChartWidth, setJointHistoryChartWidth] = useState(0)
+  const [primaryJointHistory, setPrimaryJointHistory] = useState<JointHistorySelection>({ jointIndex: 0, metric: 'temperature' })
+  const [secondaryJointHistory, setSecondaryJointHistory] = useState<JointHistorySelection>({ jointIndex: 1, metric: 'current' })
+
 
   const [activePage, setActivePage] = useState('Overview')
 
@@ -206,6 +279,14 @@ function App() {
       ...entry,
       timestampMs: new Date(entry.timestamp).getTime(),
     }))
+
+  const chartTicks = chartData.length > 1
+    ? Array.from({ length: 5 }, (_, i) => {
+      const first = chartData[0].timestampMs
+      const last = chartData[chartData.length - 1].timestampMs
+      return first + ((last - first) * i) / 4
+    })
+    : chartData.map((entry) => entry.timestampMs)
 
   const telemetryRangeEnd = telemetryHistory.length > 0
     ? chartWindowEnd
@@ -227,6 +308,12 @@ function App() {
   const latestLoadMode = telemetryHistory.length > 0
     ? telemetryHistory[telemetryHistory.length - 1].loadMode
     : 'WAITING'
+
+  const jointTorqueGaugeMaxNm = [433, 433, 204, 54, 54, 54][selectedJointIndex] ?? 433
+  const jointTorqueWarningNm = jointTorqueGaugeMaxNm * 0.7
+  const jointTorqueCriticalNm = jointTorqueGaugeMaxNm * 0.85
+  const robotPowerGaugeMaxW = 600
+  const jointCurrentGaugeMaxA = 2
 
   const [temperatureChartWidth, setTemperatureChartWidth] = useState(0)
   const [currentChartWidth, setCurrentChartWidth] = useState(0)
@@ -261,14 +348,14 @@ function App() {
       color: '#ff765e',
     },
     {
-      title: 'Motor current',
-      value: telemetry.motorCurrent,
-      unit: 'A',
-      decimals: 2,
-      axisDecimals: 1,
-      warningAt: alertThresholds.motorCurrent,
-      dataKey: 'motorCurrent',
-      max: 14,
+      title: 'Robot power',
+      value: telemetry.robotPowerW,
+      unit: 'W',
+      decimals: 0,
+      axisDecimals: 0,
+      warningAt: alertThresholds.robotPowerW,
+      dataKey: 'robotPowerW',
+      max: 600,
       color: '#457b9d',
     },
     {
@@ -284,7 +371,266 @@ function App() {
     },
   ]
 
+  const jointHistoryMetricOptions: { value: JointHistoryMetric; label: string }[] = [
+    { value: 'temperature', label: 'Temperature' },
+    { value: 'current', label: 'Current' },
+    { value: 'torque', label: 'Torque' },
+  ]
+
+  const getJointHistoryMetric = (
+    metric: JointHistoryMetric,
+    jointIndex: number
+  ): JointHistoryMetricConfig => {
+    if (metric === 'temperature') {
+      return {
+        label: 'Temperature',
+        unit: '°C',
+        color: '#ff765e',
+        max: 100,
+        ticks: [0, 20, 40, 60, 80, 100],
+        decimals: 1,
+      }
+    }
+
+    if (metric === 'current') {
+      return {
+        label: 'Current',
+        unit: 'A',
+        color: '#457b9d',
+        max: jointCurrentGaugeMaxA,
+        ticks: [0, 0.5, 1, 1.5, 2],
+        decimals: 2,
+      }
+    }
+
+    const max = [433, 433, 204, 54, 54, 54][jointIndex] ?? 433
+
+    return {
+      label: 'Torque',
+      unit: 'Nm',
+      color: '#9b5de5',
+      max,
+      ticks: Array.from({ length: 6 }, (_, index) =>
+        Math.round((max * index) / 5)
+      ),
+      decimals: 1,
+    }
+  }
+
+  const renderJointHistoryControls = (selection: JointHistorySelection, updateSelection: (selection: JointHistorySelection) => void) => (
+    <div className="joint-history-chart__controls">
+      <label>
+        <span className="sr-only">Joint</span>
+        <select aria-label="Choose joint for history chart" value={selection.jointIndex}
+          onChange={(event) => updateSelection({ ...selection, jointIndex: Number(event.target.value) })}>
+          {Array.from({ length: 6 }, (_, index) => <option key={index} value={index}>{telemetry.joints[index]?.name ?? ('Joint ' + (index + 1))}</option>)}
+        </select>
+      </label>
+      <label>
+        <span className="sr-only">Value</span>
+        <select aria-label="Choose value for history chart" value={selection.metric}
+          onChange={(event) => updateSelection({ ...selection, metric: event.target.value as JointHistoryMetric })}>
+          {jointHistoryMetricOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+    </div>
+  )
+
+  const renderJointHistoryChart = (selection: JointHistorySelection, updateSelection: (selection: JointHistorySelection) => void, compact = false) => {
+    const metric = getJointHistoryMetric(selection.metric, selection.jointIndex)
+    const jointName = telemetry.joints[selection.jointIndex]?.name ?? ('Joint ' + (selection.jointIndex + 1))
+    const fillId = `joint-history-fill-${selection.jointIndex}-${selection.metric}`
+    const series = chartData.map((entry) => {
+      const joint = entry.joints?.[selection.jointIndex]
+      const rawValue = joint ? joint[selection.metric] : null
+      const value = rawValue === null ? null : selection.metric === 'torque' ? Math.abs(rawValue) : rawValue
+      return { timestampMs: entry.timestampMs, value }
+    })
+
+    return (
+      <article className={'joint-history-chart' + (compact ? ' joint-history-chart--compact' : '')}>
+        {compact && <div className="joint-history-chart__heading"><h3>{jointName + ' · ' + metric.label}</h3>{renderJointHistoryControls(selection, updateSelection)}</div>}
+        {chartData.length === 0 ? (
+          <p className="joint-history-chart__empty">Waiting for joint telemetry…</p>
+        ) : (
+          <div className="telemetry-chart joint-history-chart__plot">
+            <ResponsiveContainer
+              width="100%"
+              height={compact ? 260 : 340}
+              onResize={(width) => setJointHistoryChartWidth(width)}
+            >
+              <ComposedChart data={series} margin={{ top: 12, right: 2, bottom: 18, left: -20 }}>
+                <CartesianGrid stroke="#344452" strokeDasharray="3 3" vertical />
+                <XAxis
+                  dataKey="timestampMs"
+                  type="number"
+                  scale="time"
+                  domain={['dataMin', 'dataMax']}
+                  ticks={chartTicks}
+                  tick={({ x, y, payload, index }) => {
+                    if (index !== 0 && index !== 2 && index !== 4) return null
+
+                    return (
+                      <text
+                        x={x}
+                        y={y}
+                        dy={16}
+                        textAnchor={index === 0 ? 'start' : index === 4 ? 'end' : 'middle'}
+                        fill="#f1f5f9"
+                        fontSize={13}
+                        fontWeight={600}
+                      >
+                        {new Date(Number(payload.value)).toLocaleTimeString()}
+                      </text>
+                    )
+                  }}
+                  interval={0}
+                  axisLine={{ stroke: '#526477' }}
+                  tickLine={{ stroke: '#526477' }}
+                />
+                <YAxis
+                  type="number"
+                  domain={[0, metric.max]}
+                  ticks={metric.ticks}
+                  width={74}
+                  tickFormatter={(value) =>
+                    `${Number(value).toFixed(metric.decimals)} ${metric.unit}`
+                  }
+                  tick={{ fill: '#91a0ae', fontSize: 12 }}
+                  stroke="#526271"
+                />
+                <defs>
+                  <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={metric.color} stopOpacity={0.32} />
+                    <stop offset="100%" stopColor={metric.color} stopOpacity={0.04} />
+                  </linearGradient>
+                </defs>
+
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  name={metric.label}
+                  stroke={metric.color}
+                  strokeWidth={2}
+                  fill={`url(#${fillId})`}
+                  fillOpacity={1}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                  activeDot={({ cx, cy, payload }) => {
+                    if (cx == null || cy == null || payload.value == null) return null
+
+                    const value = Number(payload.value).toFixed(metric.decimals)
+                    const label = `${value} ${metric.unit}`
+                    const width = 78
+                    const height = 34
+                    const plotLeft = 74 - 20
+                    const plotRight = jointHistoryChartWidth - 2
+
+                    const x = Math.max(
+                      plotLeft,
+                      Math.min(cx - width / 2, plotRight - width)
+                    )
+                    const y = cy - height - 16
+
+                    const pointerBaseX = Math.max(
+                      x + 18,
+                      Math.min(cx, x + width - 18)
+                    )
+
+                    const pointerBaseY = y + height
+                    const dx = cx - pointerBaseX
+                    const dy = cy - pointerBaseY
+                    const distance = Math.hypot(dx, dy)
+                    const pointerGap = 10
+
+                    const pointerTipX =
+                      distance > 0 ? cx - (dx / distance) * pointerGap : cx
+                    const pointerTipY =
+                      distance > 0 ? cy - (dy / distance) * pointerGap : cy
+
+                    return (
+                      <g pointerEvents="none">
+                        <path
+                          d={`
+          M ${x + 10} ${y}
+          H ${x + width - 10}
+          Q ${x + width} ${y} ${x + width} ${y + 10}
+          V ${y + height - 10}
+          Q ${x + width} ${y + height} ${x + width - 10} ${y + height}
+          H ${pointerBaseX + 6}
+          L ${pointerTipX} ${pointerTipY}
+          L ${pointerBaseX - 6} ${y + height}
+          H ${x + 10}
+          Q ${x} ${y + height} ${x} ${y + height - 10}
+          V ${y + 10}
+          Q ${x} ${y} ${x + 10} ${y}
+          Z
+        `}
+                          fill="#182633"
+                          stroke={metric.color}
+                          strokeWidth={2}
+                          strokeLinejoin="round"
+                        />
+
+                        <text
+                          x={x + width / 2}
+                          y={y + 23}
+                          textAnchor="middle"
+                          fill="#f8fafc"
+                          fontSize={16}
+                          fontWeight={600}
+                        >
+                          {label}
+                        </text>
+
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={6}
+                          fill="#f8fafc"
+                          stroke={metric.color}
+                          strokeWidth={3}
+                        />
+                      </g>
+                    )
+                  }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+
+            <div className="load-strip-row">
+              <span className="load-strip-label">Load</span>
+              <div className="load-strip" aria-label="Load mode over time">
+                {chartData.map((entry, index) => (
+                  <div
+                    key={`${entry.timestamp}-${index}`}
+                    className={`load-strip-segment load-${entry.loadMode.toLowerCase()}`}
+                    title={`${entry.loadMode} · ${new Date(entry.timestamp).toLocaleTimeString()}`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </article>
+    )
+  }
+
   const activeFaults = useRef<Map<string, string>>(new Map())
+
+  const sendDemoThresholdCommand = (command: Record<string, unknown>) => {
+    demoThresholdCommandTopic.current?.publish({
+      data: JSON.stringify(command),
+    })
+  }
+
+  useEffect(() => {
+    if (!demoThresholdStatus?.active) return
+    const countdown = window.setInterval(() => {
+      setDemoSecondsRemaining((remaining) => Math.max(0, remaining - 1))
+    }, 1000)
+    return () => window.clearInterval(countdown)
+  }, [demoThresholdStatus?.active])
 
   useEffect(() => {
     const telemetryTopic = new ROSLIB.Topic({
@@ -299,10 +645,12 @@ function App() {
 
       setTelemetry({
         temperature: data.temperature,
-        motorCurrent: data.motor_current,
+        robotPowerW: data.robot_power_w,
         vibration: data.vibration,
         state: data.state,
         servoState: data.servo_state,
+        loadMode: String(data.load_mode ?? 'IDLE').toUpperCase(),
+        joints: Array.isArray(data.joints) ? data.joints as JointTelemetry[] : [],
       })
 
       setLastTelemetryUpdate(new Date())
@@ -315,9 +663,10 @@ function App() {
         {
           timestamp: now.toISOString(),
           temperature: data.temperature,
-          motorCurrent: data.motor_current,
+          robotPowerW: data.robot_power_w,
           vibration: data.vibration,
           loadMode: data.load_mode,
+          joints: Array.isArray(data.joints) ? data.joints as JointTelemetry[] : [],
         },
       ])
     })
@@ -326,6 +675,24 @@ function App() {
       ros,
       name: '/robot/diagnostics',
       messageType: 'std_msgs/msg/String',
+    })
+
+    const demoThresholdStatusTopic = new ROSLIB.Topic({
+      ros,
+      name: '/robot/demo_threshold_status',
+      messageType: 'std_msgs/msg/String',
+    })
+    const thresholdCommandTopic = new ROSLIB.Topic({
+      ros,
+      name: '/robot/demo_thresholds',
+      messageType: 'std_msgs/msg/String',
+    })
+    demoThresholdCommandTopic.current = thresholdCommandTopic
+    demoThresholdStatusTopic.subscribe((message) => {
+      const rosMessage = message as { data: string }
+      const data = JSON.parse(rosMessage.data) as DemoThresholdStatus
+      setDemoThresholdStatus(data)
+      setDemoSecondsRemaining(data.seconds_remaining)
     })
 
     diagnosticsTopic.subscribe((message) => {
@@ -379,6 +746,8 @@ function App() {
     return () => {
       telemetryTopic.unsubscribe()
       diagnosticsTopic.unsubscribe()
+      demoThresholdStatusTopic.unsubscribe()
+      demoThresholdCommandTopic.current = null
     }
   }, [])
 
@@ -468,6 +837,8 @@ function App() {
     )
   }
 
+  const selectedJoint = telemetry.joints[selectedJointIndex]
+
   return (
     <div className="dashboard">
       <aside className="sidebar">
@@ -503,6 +874,15 @@ function App() {
               Robot status: {telemetry.state}
               <span className={`diagnostic-badge ${diagnostics.status.toLowerCase()}`}>
                 {diagnostics.status}
+              </span>
+            </div>
+
+            <div className="overview-load-row">
+              <span className="overview-load-label">Load</span>
+              <span
+                className={`overview-load-tag overview-load-tag--${(telemetry.loadMode || 'IDLE').toLowerCase()}`}
+              >
+                {telemetry.loadMode || 'IDLE'}
               </span>
             </div>
 
@@ -543,15 +923,19 @@ function App() {
                 unit="°C"
                 max={100}
                 decimals={1}
+                warningAt={70}
+                criticalAt={85}
               />
 
               <GaugeCard
-                title="Motor Current"
-                description="Current consumption"
-                value={telemetry.motorCurrent}
-                unit="A"
-                max={14}
-                decimals={1}
+                title="Robot Power"
+                description="Simulated robot electrical power"
+                value={telemetry.robotPowerW}
+                unit="W"
+                max={robotPowerGaugeMaxW}
+                decimals={0}
+                warningAt={400}
+                criticalAt={550}
               />
 
               <GaugeCard
@@ -559,8 +943,64 @@ function App() {
                 description="Motor vibration"
                 value={telemetry.vibration}
                 unit="mm/s"
-                max={5}
+                max={4}
                 decimals={2}
+                warningAt={1.12}
+                criticalAt={2.8}
+              />
+            </div>
+
+            <div className="joint-gauge-selector">
+              <label htmlFor="joint-gauge-select">Joint for lower gauges</label>
+
+              <select
+                id="joint-gauge-select"
+                value={selectedJointIndex}
+                onChange={(event) => setSelectedJointIndex(Number(event.target.value))}
+              >
+                {[1, 2, 3, 4, 5, 6].map((jointNumber, index) => (
+                  <option key={jointNumber} value={index}>
+                    Joint {jointNumber}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="overview-gauge-grid">
+              <GaugeCard
+                title={`Joint ${selectedJointIndex + 1}`}
+                metricLabel="Temperature"
+                description="Selected joint motor temperature"
+                value={selectedJoint?.temperature ?? 0}
+                unit="°C"
+                max={100}
+                decimals={1}
+                warningAt={70}
+                criticalAt={85}
+              />
+
+              <GaugeCard
+                title={`Joint ${selectedJointIndex + 1}`}
+                metricLabel="Current"
+                description="Selected joint motor current"
+                value={selectedJoint?.current ?? 0}
+                unit="A"
+                max={jointCurrentGaugeMaxA}
+                decimals={1}
+                warningAt={4.5}
+                criticalAt={6}
+              />
+
+              <GaugeCard
+                title={`Joint ${selectedJointIndex + 1}`}
+                metricLabel="Torque"
+                description="Selected joint torque"
+                value={Math.abs(selectedJoint?.torque ?? 0)}
+                unit="Nm"
+                max={jointTorqueGaugeMaxNm}
+                decimals={1}
+                warningAt={jointTorqueWarningNm}
+                criticalAt={jointTorqueCriticalNm}
               />
             </div>
 
@@ -586,25 +1026,29 @@ function App() {
             </div>
 
             <button
-              onClick={() => setTelemetry({
-                temperature: 52.0,
-                motorCurrent: 3.7,
-                vibration: 0.22,
-                state: 'RUNNING',
-                servoState: 'ON'
-              })}
+              onClick={() =>
+                setTelemetry((current) => ({
+                  ...current,
+                  temperature: 52.0,
+                  robotPowerW: 450,
+                  vibration: 0.22,
+                }))
+              }
             >
               Simulate warning
             </button>
 
+
             <button
-              onClick={() => setTelemetry({
-                temperature: 58.0,
-                motorCurrent: 4.7,
-                vibration: 0.38,
-                state: 'RUNNING',
-                servoState: 'ON'
-              })}>
+              onClick={() =>
+                setTelemetry((current) => ({
+                  ...current,
+                  temperature: 58.0,
+                  robotPowerW: 560,
+                  vibration: 0.38,
+                }))
+              }
+            >
               Simulate critical
             </button>
           </section>
@@ -812,7 +1256,7 @@ function App() {
 
             <div className="diagnostic-small-charts">
               <section>
-                <h3>Motor current</h3>
+                <h3>Motor power</h3>
 
                 <div className="diagnostic-chart-with-load">
                   <ResponsiveContainer
@@ -863,9 +1307,9 @@ function App() {
 
                       <YAxis
                         width={60}
-                        domain={[0, 14]}
-                        ticks={[0, 2, 4, 6, 8, 10, 12, 14]}
-                        unit=" A"
+                        domain={[0, 600]}
+                        ticks={[0, 100, 200, 300, 400, 500, 600]}
+                        unit=" W"
                         tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}
                         axisLine={{ stroke: "#526477" }}
                         tickLine={{ stroke: "#526477" }}
@@ -880,8 +1324,8 @@ function App() {
 
                       <Area
                         type="monotone"
-                        dataKey="motorCurrent"
-                        name="Motor current"
+                        dataKey="robotPowerW"
+                        name="Motor power"
                         stroke="none"
                         fill="url(#currentFill)"
                         isAnimationActive={false}
@@ -889,7 +1333,7 @@ function App() {
 
                       <Line
                         type="monotone"
-                        dataKey="motorCurrent"
+                        dataKey="robotPowerW"
                         name="Motor current"
                         stroke="#457b9d"
                         strokeWidth={3}
@@ -897,7 +1341,7 @@ function App() {
                         activeDot={({ cx, cy, payload }) => {
                           if (cx == null || cy == null) return null
 
-                          const value = Number(payload.motorCurrent).toFixed(1)
+                          const value = Number(payload.robotPowerW).toFixed(0)
                           const width = 78
                           const height = 34
                           const plotLeft = 65
@@ -913,7 +1357,7 @@ function App() {
                             Math.min(cx, x + width - 18)
                           )
 
-                          const y = cy - height - 16
+                          const y = Math.max(8, cy - height - 16)
 
                           const pointerBaseY = y + height
                           const dx = cx - pointerBaseX
@@ -928,6 +1372,14 @@ function App() {
 
                           return (
                             <g pointerEvents="none">
+                              <circle
+                                cx={cx}
+                                cy={cy}
+                                r={6}
+                                fill="#f8fafc"
+                                stroke="#457b9d"
+                                strokeWidth={3}
+                              />
                               <path
                                 d={`
           M ${x + 10} ${y}
@@ -958,17 +1410,8 @@ function App() {
                                 fontSize={16}
                                 fontWeight={600}
                               >
-                                {value} A
+                                {value} W
                               </text>
-
-                              <circle
-                                cx={cx}
-                                cy={cy}
-                                r={6}
-                                fill="#f8fafc"
-                                stroke="#457b9d"
-                                strokeWidth={3}
-                              />
                             </g>
                           )
                         }}
@@ -1174,6 +1617,30 @@ function App() {
               </section>
             </div>
 
+            <section className="joint-history-panel" aria-labelledby="joint-history-title">
+              <div className="joint-history-panel__toolbar">
+                <button className="joint-history-panel__layout-toggle" type="button"
+                  aria-label={isJointHistorySplit ? 'Show one joint history chart' : 'Split into two joint history charts'}
+                  aria-pressed={isJointHistorySplit} onClick={() => setIsJointHistorySplit((current) => !current)}
+                  title={isJointHistorySplit ? 'Show one chart' : 'Split into two charts'}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    {isJointHistorySplit ? <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 5v14" /></> : <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14" /></>}
+                  </svg>
+                </button>
+                <h2 id="joint-history-title">Joint history</h2>
+                {!isJointHistorySplit && renderJointHistoryControls(primaryJointHistory, setPrimaryJointHistory)}
+              </div>
+              {isJointHistorySplit ? (
+                <div className="joint-history-panel__split-grid">
+                  {renderJointHistoryChart(primaryJointHistory, setPrimaryJointHistory, true)}
+                  {renderJointHistoryChart(secondaryJointHistory, setSecondaryJointHistory, true)}
+                </div>
+              ) : (
+                <div className="joint-history-panel__single-chart">
+                  {renderJointHistoryChart(primaryJointHistory, setPrimaryJointHistory)}
+                </div>
+              )}
+            </section>
             <h3>Fault history</h3>
 
             {diagnosticHistory.length === 0 ? (
@@ -1242,6 +1709,7 @@ function App() {
                 </tbody>
               </table>
             )}
+
           </section>
         )}
 
@@ -1296,7 +1764,7 @@ function App() {
                       }`}
                     key={metric.title}
                   >
-                    <div className="telemetry-metric-heading">
+                    <div className="metric-card-heading">
                       <h3>{metric.title}</h3>
                       <span className={isWarning ? 'metric-warning' : 'metric-normal'}>
                         {isWarning ? 'WARNING' : 'NORMAL'}
@@ -1406,6 +1874,7 @@ function App() {
                 <strong>{latestLoadMode}</strong>
               </article>
             </div>
+
           </section>
         )}
 
@@ -1439,23 +1908,24 @@ function App() {
 
               <label className="setting-row">
                 <span>
-                  <strong>Motor current warning</strong>
-                  <small>Current in amperes</small>
+                  <strong>Robot power warning</strong>
+                  <small>Robot electrical power in watts</small>
                 </span>
                 <span className="setting-input">
                   <input
                     type="number"
                     min="0"
-                    step="0.1"
-                    value={alertThresholds.motorCurrent}
+                    max="1000"
+                    step="1"
+                    value={alertThresholds.robotPowerW}
                     onChange={(event) =>
                       setAlertThresholds({
                         ...alertThresholds,
-                        motorCurrent: Number(event.target.value),
+                        robotPowerW: Number(event.target.value),
                       })
                     }
                   />
-                  A
+                  W
                 </span>
               </label>
 
@@ -1483,8 +1953,30 @@ function App() {
             </div>
 
             <p className="settings-saved" role="status">
-              Settings are saved automatically in this browser.
+              Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
             </p>
+            <section className="demo-threshold-controls" aria-labelledby="demo-threshold-title">
+              <div className="demo-threshold-copy">
+                <span className="demo-feature-tag">DEMO FEATURE</span>
+                <h3 id="demo-threshold-title">Temporary ROS warning thresholds</h3>
+                <p>These thresholds change warning diagnostics only. They do not change robot motion, controller behavior, or safety limits. ROS restores its baseline automatically after 15 minutes.</p>
+              </div>
+              <p className="demo-threshold-status" role="status">
+                {demoThresholdStatus?.active
+                  ? 'Temporary thresholds active · backend restore in ' + Math.floor(demoSecondsRemaining / 60) + 'm ' + (demoSecondsRemaining % 60) + 's'
+                  : demoThresholdStatus
+                    ? 'Baseline thresholds active in ROS.'
+                    : 'Waiting for ROS monitor status.'}
+              </p>
+              <div className="demo-threshold-actions">
+                <button type="button" onClick={() => sendDemoThresholdCommand({ action: 'apply', thresholds: alertThresholds, timeout_seconds: 900 })}>
+                  Apply to ROS for 15 minutes
+                </button>
+                <button type="button" className="secondary-action" onClick={() => sendDemoThresholdCommand({ action: 'restore' })}>
+                  Restore ROS baseline now
+                </button>
+              </div>
+            </section>
           </section>
         )}
       </main >
