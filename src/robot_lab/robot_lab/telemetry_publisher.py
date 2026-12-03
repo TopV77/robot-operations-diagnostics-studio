@@ -141,7 +141,7 @@ class RobotTelemetryPublisher(Node):
             if index == 2 and 12 <= phase < 7:
                 health_state = "WARNING"
                 health_metric = "vibration"
-            elif index == 4 and 10 <= phase < 14:
+            elif index == 4 and 10 <= phase < 14 and joint_torque > 40.0:
                 health_state = "CRITICAL"
                 health_metric = "torque"
             else:

@@ -8,19 +8,9 @@ import DiagnosticChart from "./components/DiagnosticChart"
 import JointDiagnosticChart from "./components/JointDiagnosticChart"
 import IndicatorBubble from "./components/IndicatorBubble"
 import LoadStrip from './components/LoadStrip'
+import type { JointTelemetry } from "./types/telemetry";
+import JointTelemetryTile from "./components/JointTelemetryTile";
 import './App.css'
-
-interface JointTelemetry {
-  name: string
-  state: string
-  health_state?: string
-  health_metric?: string | null
-  load: number
-  temperature: number
-  current: number
-  torque: number
-  vibration: number
-}
 
 interface Telemetry {
   temperature: number
@@ -1142,204 +1132,119 @@ function App() {
               <h3>Joint status</h3>
 
               <div className="telemetry-joint-grid">
-                {telemetry.joints.map((joint) => {
-                  const jointHealthState = String(joint.health_state ?? 'NORMAL').toUpperCase();
-                  const isCritical = jointHealthState === 'CRITICAL';
-                  const isWarning = isCritical || jointHealthState === 'WARNING';
-                  const healthMetric = String(joint.health_metric ?? '');
-
-                  const jointMetrics = [
-                    {
-                      key: 'temperature',
-                      label: 'Temperature',
-                      value: joint.temperature,
-                      unit: '°C',
-                      severity: healthMetric === 'temperature' ? jointHealthState.toLowerCase() : 'normal',
-                    },
-                    {
-                      key: 'current',
-                      label: 'Current',
-                      value: joint.current,
-                      unit: 'A',
-                      severity: healthMetric === 'current' ? jointHealthState.toLowerCase() : 'normal',
-                    },
-                    {
-                      key: 'torque',
-                      label: 'Torque',
-                      value: joint.torque,
-                      unit: 'Nm',
-                      severity: healthMetric === 'torque' ? jointHealthState.toLowerCase() : 'normal',
-                    },
-                    {
-                      key: 'vibration',
-                      label: 'Vibration',
-                      value: joint.vibration,
-                      unit: 'mm/s',
-                      severity: healthMetric === 'vibration' ? jointHealthState.toLowerCase() : 'normal',
-                    },
-                  ];
-
-                  return (
-                    <article
-                      className={`telemetry-joint-tile ${isCritical
-                        ? 'is-critical'
-                        : isWarning
-                          ? 'is-warning'
-                          : ''
-                        }`}
-                      key={joint.name}
-                    >
-                      <div className="telemetry-joint-tile__heading">
-                        <h4>{joint.name}</h4>
-                        <span
-                          className={
-                            isCritical
-                              ? 'is-critical'
-                              : isWarning
-                                ? 'is-warning'
-                                : 'is-normal'
-                          }
-                        >
-                          {isCritical ? 'CRITICAL' : isWarning ? 'WARNING' : 'NORMAL'}
-                        </span>
-                      </div>
-
-                      <div className="telemetry-joint-tile__metrics">
-                        {jointMetrics.map((metric) => {
-                          const value = metric.value;
-                          const hasValue = typeof value === 'number' && Number.isFinite(value);
-
-                          return (
-                            <div
-                              className={`telemetry-joint-metric ${metric.severity === 'critical'
-                                ? 'is-critical'
-                                : metric.severity === 'warning'
-                                  ? 'is-warning'
-                                  : ''
-                                }`}
-                              key={metric.key}
-                            >
-                              <span className="telemetry-joint-metric__label">
-                                {metric.label}
-                              </span>
-
-                              <strong className="telemetry-joint-metric__value">
-                                {hasValue ? value.toFixed(2) : '—'}
-                                {hasValue && <span>{` ${metric.unit}`}</span>}
-                              </strong>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </article>
-                  );
-                })}
+                {telemetry.joints.map((joint) => (
+                  <JointTelemetryTile key={joint.name} joint={joint} />
+                ))}
               </div>
+
             </section>
           </section>
-        )}
+        )
+        }
 
-        {activePage === 'Settings' && (
-          <section className="page-panel">
-            <h2>Settings</h2>
-            <p>Set the warning levels shown in this dashboard.</p>
+        {
+          activePage === 'Settings' && (
+            <section className="page-panel">
+              <h2>Settings</h2>
+              <p>Set the warning levels shown in this dashboard.</p>
 
-            <div className="settings-list">
-              <label className="setting-row">
-                <span>
-                  <strong>Temperature warning</strong>
-                  <small>Temperature in degrees Celsius</small>
-                </span>
-                <span className="setting-input">
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={alertThresholds.temperature}
-                    onChange={(event) =>
-                      setAlertThresholds({
-                        ...alertThresholds,
-                        temperature: Number(event.target.value),
-                      })
-                    }
-                  />
-                  °C
-                </span>
-              </label>
+              <div className="settings-list">
+                <label className="setting-row">
+                  <span>
+                    <strong>Temperature warning</strong>
+                    <small>Temperature in degrees Celsius</small>
+                  </span>
+                  <span className="setting-input">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={alertThresholds.temperature}
+                      onChange={(event) =>
+                        setAlertThresholds({
+                          ...alertThresholds,
+                          temperature: Number(event.target.value),
+                        })
+                      }
+                    />
+                    °C
+                  </span>
+                </label>
 
-              <label className="setting-row">
-                <span>
-                  <strong>Robot power warning</strong>
-                  <small>Robot electrical power in watts</small>
-                </span>
-                <span className="setting-input">
-                  <input
-                    type="number"
-                    min="0"
-                    max="1000"
-                    step="1"
-                    value={alertThresholds.robotPowerW}
-                    onChange={(event) =>
-                      setAlertThresholds({
-                        ...alertThresholds,
-                        robotPowerW: Number(event.target.value),
-                      })
-                    }
-                  />
-                  W
-                </span>
-              </label>
+                <label className="setting-row">
+                  <span>
+                    <strong>Robot power warning</strong>
+                    <small>Robot electrical power in watts</small>
+                  </span>
+                  <span className="setting-input">
+                    <input
+                      type="number"
+                      min="0"
+                      max="1000"
+                      step="1"
+                      value={alertThresholds.robotPowerW}
+                      onChange={(event) =>
+                        setAlertThresholds({
+                          ...alertThresholds,
+                          robotPowerW: Number(event.target.value),
+                        })
+                      }
+                    />
+                    W
+                  </span>
+                </label>
 
-              <label className="setting-row">
-                <span>
-                  <strong>Vibration warning</strong>
-                  <small>Vibration level in mm/s</small>
-                </span>
-                <span className="setting-input">
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={alertThresholds.vibration}
-                    onChange={(event) =>
-                      setAlertThresholds({
-                        ...alertThresholds,
-                        vibration: Number(event.target.value),
-                      })
-                    }
-                  />
-                  mm/s
-                </span>
-              </label>
-            </div>
-
-            <p className="settings-saved" role="status">
-              Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
-            </p>
-            <section className="demo-threshold-controls" aria-labelledby="demo-threshold-title">
-              <div className="demo-threshold-copy">
-                <span className="demo-feature-tag">DEMO FEATURE</span>
-                <h3 id="demo-threshold-title">Temporary ROS warning thresholds</h3>
-                <p>These thresholds change warning diagnostics only. They do not change robot motion, controller behavior, or safety limits. ROS restores its baseline automatically after 15 minutes.</p>
+                <label className="setting-row">
+                  <span>
+                    <strong>Vibration warning</strong>
+                    <small>Vibration level in mm/s</small>
+                  </span>
+                  <span className="setting-input">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={alertThresholds.vibration}
+                      onChange={(event) =>
+                        setAlertThresholds({
+                          ...alertThresholds,
+                          vibration: Number(event.target.value),
+                        })
+                      }
+                    />
+                    mm/s
+                  </span>
+                </label>
               </div>
-              <p className="demo-threshold-status" role="status">
-                {demoThresholdStatus?.active
-                  ? 'Temporary thresholds active · backend restore in ' + Math.floor(demoSecondsRemaining / 60) + 'm ' + (demoSecondsRemaining % 60) + 's'
-                  : demoThresholdStatus
-                    ? 'Baseline thresholds active in ROS.'
-                    : 'Waiting for ROS monitor status.'}
+
+              <p className="settings-saved" role="status">
+                Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
               </p>
-              <div className="demo-threshold-actions">
-                <button type="button" onClick={() => sendDemoThresholdCommand({ action: 'apply', thresholds: alertThresholds, timeout_seconds: 900 })}>
-                  Apply to ROS for 15 minutes
-                </button>
-                <button type="button" className="secondary-action" onClick={() => sendDemoThresholdCommand({ action: 'restore' })}>
-                  Restore ROS baseline now
-                </button>
-              </div>
+              <section className="demo-threshold-controls" aria-labelledby="demo-threshold-title">
+                <div className="demo-threshold-copy">
+                  <span className="demo-feature-tag">DEMO FEATURE</span>
+                  <h3 id="demo-threshold-title">Temporary ROS warning thresholds</h3>
+                  <p>These thresholds change warning diagnostics only. They do not change robot motion, controller behavior, or safety limits. ROS restores its baseline automatically after 15 minutes.</p>
+                </div>
+                <p className="demo-threshold-status" role="status">
+                  {demoThresholdStatus?.active
+                    ? 'Temporary thresholds active · backend restore in ' + Math.floor(demoSecondsRemaining / 60) + 'm ' + (demoSecondsRemaining % 60) + 's'
+                    : demoThresholdStatus
+                      ? 'Baseline thresholds active in ROS.'
+                      : 'Waiting for ROS monitor status.'}
+                </p>
+                <div className="demo-threshold-actions">
+                  <button type="button" onClick={() => sendDemoThresholdCommand({ action: 'apply', thresholds: alertThresholds, timeout_seconds: 900 })}>
+                    Apply to ROS for 15 minutes
+                  </button>
+                  <button type="button" className="secondary-action" onClick={() => sendDemoThresholdCommand({ action: 'restore' })}>
+                    Restore ROS baseline now
+                  </button>
+                </div>
+              </section>
             </section>
-          </section>
-        )}
+          )
+        }
       </main >
     </div >
   )
