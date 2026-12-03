@@ -33,6 +33,7 @@ type JointDiagnosticChartProps = {
     chartWidth: number;
     onResize: (width: number) => void;
     controls?: ReactNode;
+    loadStrip?: ReactNode;
 };
 
 export default function JointDiagnosticChart({
@@ -44,6 +45,7 @@ export default function JointDiagnosticChart({
     chartWidth,
     onResize,
     controls,
+    loadStrip,
 }: JointDiagnosticChartProps) {
     const fillId = `joint-diagnostic-fill-${jointName}-${metric.label}`
         .replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -75,10 +77,10 @@ export default function JointDiagnosticChart({
                     >
                         <ComposedChart
                             data={series}
-                            margin={{ top: 12, right: 2, bottom: 18, left: -20 }}
+                            margin={{ top: 12, right: 2, bottom: 18 }}
                         >
                             <CartesianGrid
-                                stroke="#344452"
+                                stroke="#465a6d"
                                 strokeDasharray="3 3"
                                 vertical
                             />
@@ -123,15 +125,15 @@ export default function JointDiagnosticChart({
                                 type="number"
                                 domain={[0, metric.max]}
                                 ticks={metric.ticks}
-                                width={74}
+                                width={60}
                                 tickFormatter={(value) =>
-                                    `${Number(value).toFixed(metric.decimals)} ${metric.unit}`
+                                    `${Number(value).toFixed(0)} ${metric.unit}`
                                 }
-                                tick={{ fill: "#91a0ae", fontSize: 12 }}
-                                stroke="#526271"
+                                tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}
+                                axisLine={{ stroke: "#526477" }}
+                                tickLine={{ stroke: "#526477" }}
                             />
 
-                            Then make sure the gradient and area use that exact same ID:
                             <defs>
                                 <linearGradient
                                     id={fillId}
@@ -181,6 +183,8 @@ export default function JointDiagnosticChart({
                     </ResponsiveContainer>
                 </div>
             )}
+
+            {loadStrip}
         </article>
     );
 }

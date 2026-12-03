@@ -1,8 +1,6 @@
-import { Fragment } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import * as ROSLIB from 'roslib'
 import { ros, robotEnableService, servoEnableService } from './ros'
-import { Area, ComposedChart, XAxis, YAxis, CartesianGrid, ResponsiveContainer, ReferenceLine, Tooltip } from 'recharts'
 import { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"
 import GaugeCard from './components/GaugeCard'
 import StatusBadge from './components/StatusBadge'
@@ -15,6 +13,8 @@ import './App.css'
 interface JointTelemetry {
   name: string
   state: string
+  health_state?: string
+  health_metric?: string | null
   load: number
   temperature: number
   current: number
@@ -325,23 +325,27 @@ function App() {
       return {
         timestampMs: entry.timestampMs,
         value,
+        loadMode: entry.loadMode,
       };
     });
 
     return (
-      <JointDiagnosticChart
-        jointName={jointName}
-        metric={metric}
-        series={series}
-        compact={compact}
-        chartTicks={chartTicks}
-        chartWidth={jointHistoryChartWidth}
-        onResize={setJointHistoryChartWidth}
-        controls={renderJointHistoryControls(
-          selection,
-          updateSelection
-        )}
-      />
+      <div className="diagnostic-chart-with-load">
+        <JointDiagnosticChart
+          jointName={jointName}
+          metric={metric}
+          series={series}
+          compact={compact}
+          chartTicks={chartTicks}
+          chartWidth={jointHistoryChartWidth}
+          onResize={setJointHistoryChartWidth}
+          controls={renderJointHistoryControls(
+            selection,
+            updateSelection
+          )}
+          loadStrip={<LoadStrip chartData={chartData} />}
+        />
+      </div>
     );
   };
 
@@ -923,7 +927,10 @@ function App() {
             </div>
 
             <section className="joint-history-panel" aria-labelledby="joint-history-title">
-              <div className="joint-history-panel__toolbar">
+              <div className={
+                "joint-history-panel__toolbar" +
+                (isJointHistorySplit ? " joint-history-panel__toolbar--split" : "")
+              }>
                 <button className="joint-history-panel__layout-toggle" type="button"
                   aria-label={isJointHistorySplit ? 'Show one joint history chart' : 'Split into two joint history charts'}
                   aria-pressed={isJointHistorySplit} onClick={() => setIsJointHistorySplit((current) => !current)}
@@ -1076,13 +1083,11 @@ function App() {
                 </span>
               </div>
 
-              <div className="telemetry-range-control" aria-label="Chart time range">
+              <div className="telemetry-range-control" aria-label="Telemetry time range">
                 {[1, 5, 20].map((minutes) => (
                   <button
                     key={minutes}
-                    className={
-                      telemetryRangeMinutes === minutes ? 'active' : ''
-                    }
+                    className={telemetryRangeMinutes === minutes ? 'active' : ''}
                     onClick={() => setTelemetryRangeMinutes(minutes)}
                   >
                     {minutes} min
@@ -1091,107 +1096,28 @@ function App() {
               </div>
             </div>
 
-            <div className="telemetry-metric-grid">
+            <div className="telemetry-overview-grid">
               {telemetryMetrics.map((metric) => {
-                const isWarning = metric.value >= metric.warningAt
+                const isWarning = metric.value >= metric.warningAt;
 
                 return (
                   <article
-                    className={`telemetry-metric-card ${isWarning ? 'is-warning' : ''
-                      }`}
+                    className={`telemetry-value-tile ${isWarning ? 'is-warning' : ''}`}
                     key={metric.title}
                   >
-                    <div className="metric-card-heading">
-                      <h3>{metric.title}</h3>
-                      <span className={isWarning ? 'metric-warning' : 'metric-normal'}>
+                    <div className="telemetry-value-tile__heading">
+                      <span>{metric.title}</span>
+                      <strong className={isWarning ? 'is-warning' : 'is-normal'}>
                         {isWarning ? 'WARNING' : 'NORMAL'}
-                      </span>
+                      </strong>
                     </div>
 
-                    <p className="telemetry-metric-value">
+                    <div className="telemetry-value-tile__value">
                       {metric.value.toFixed(metric.decimals)}
                       <span>{metric.unit}</span>
-                    </p>
-
-                    <p className="telemetry-threshold">
-                      Warning at {metric.warningAt} {metric.unit}
-                    </p>
-
-                    <div className="telemetry-chart">
-                      <ResponsiveContainer width="100%" height={190}>
-                        <ComposedChart
-                          data={telemetryRangeData}
-                          margin={{ top: 12, right: 12, bottom: 4, left: 4 }}
-                        >
-                          <CartesianGrid
-                            stroke="#344452"
-                            strokeDasharray="3 3"
-                            vertical={false}
-                          />
-
-                          <XAxis
-                            dataKey="timestampMs"
-                            type="number"
-                            domain={[telemetryRangeStart, telemetryRangeEnd]}
-                            scale="time"
-                            tickCount={4}
-                            minTickGap={24}
-                            tickFormatter={(value) =>
-                              new Date(Number(value)).toLocaleTimeString([], {
-                                minute: '2-digit',
-                                second: '2-digit',
-                              })
-                            }
-                          />
-
-                          <YAxis
-                            type="number"
-                            domain={[0, metric.max]}
-                            tickCount={5}
-                            width={58}
-                            unit={metric.unit}
-                            tickFormatter={(value) =>
-                              Number(value).toFixed(metric.axisDecimals)
-                            }
-                          />
-
-                          <Tooltip
-                            labelFormatter={(value) =>
-                              new Date(Number(value)).toLocaleTimeString()
-                            }
-                            formatter={(value) => [
-                              `${Number(value).toFixed(metric.decimals)} ${metric.unit}`,
-                              metric.title,
-                            ]}
-                            contentStyle={{
-                              background: '#111820',
-                              border: '1px solid #526271',
-                              borderRadius: '6px',
-                              color: '#e8edf2',
-                            }}
-                          />
-
-                          <ReferenceLine
-                            y={metric.warningAt}
-                            stroke="#f0bd55"
-                            strokeDasharray="5 4"
-                            strokeWidth={2}
-                          />
-
-                          <Area
-                            type="monotone"
-                            dataKey={metric.dataKey}
-                            stroke={metric.color}
-                            fill={metric.color}
-                            fillOpacity={0.14}
-                            strokeWidth={2}
-                            isAnimationActive={false}
-                          />
-                        </ComposedChart>
-                      </ResponsiveContainer>
                     </div>
                   </article>
-                )
+                );
               })}
             </div>
 
@@ -1212,6 +1138,104 @@ function App() {
               </article>
             </div>
 
+            <section className="telemetry-joints-section">
+              <h3>Joint status</h3>
+
+              <div className="telemetry-joint-grid">
+                {telemetry.joints.map((joint) => {
+                  const jointHealthState = String(joint.health_state ?? 'NORMAL').toUpperCase();
+                  const isCritical = jointHealthState === 'CRITICAL';
+                  const isWarning = isCritical || jointHealthState === 'WARNING';
+                  const healthMetric = String(joint.health_metric ?? '');
+
+                  const jointMetrics = [
+                    {
+                      key: 'temperature',
+                      label: 'Temperature',
+                      value: joint.temperature,
+                      unit: '°C',
+                      severity: healthMetric === 'temperature' ? jointHealthState.toLowerCase() : 'normal',
+                    },
+                    {
+                      key: 'current',
+                      label: 'Current',
+                      value: joint.current,
+                      unit: 'A',
+                      severity: healthMetric === 'current' ? jointHealthState.toLowerCase() : 'normal',
+                    },
+                    {
+                      key: 'torque',
+                      label: 'Torque',
+                      value: joint.torque,
+                      unit: 'Nm',
+                      severity: healthMetric === 'torque' ? jointHealthState.toLowerCase() : 'normal',
+                    },
+                    {
+                      key: 'vibration',
+                      label: 'Vibration',
+                      value: joint.vibration,
+                      unit: 'mm/s',
+                      severity: healthMetric === 'vibration' ? jointHealthState.toLowerCase() : 'normal',
+                    },
+                  ];
+
+                  return (
+                    <article
+                      className={`telemetry-joint-tile ${isCritical
+                        ? 'is-critical'
+                        : isWarning
+                          ? 'is-warning'
+                          : ''
+                        }`}
+                      key={joint.name}
+                    >
+                      <div className="telemetry-joint-tile__heading">
+                        <h4>{joint.name}</h4>
+                        <span
+                          className={
+                            isCritical
+                              ? 'is-critical'
+                              : isWarning
+                                ? 'is-warning'
+                                : 'is-normal'
+                          }
+                        >
+                          {isCritical ? 'CRITICAL' : isWarning ? 'WARNING' : 'NORMAL'}
+                        </span>
+                      </div>
+
+                      <div className="telemetry-joint-tile__metrics">
+                        {jointMetrics.map((metric) => {
+                          const value = metric.value;
+                          const hasValue = typeof value === 'number' && Number.isFinite(value);
+
+                          return (
+                            <div
+                              className={`telemetry-joint-metric ${metric.severity === 'critical'
+                                ? 'is-critical'
+                                : metric.severity === 'warning'
+                                  ? 'is-warning'
+                                  : ''
+                                }`}
+                              key={metric.key}
+                            >
+                              <span className="telemetry-joint-metric__label">
+                                {metric.label}
+                              </span>
+
+                              <strong className="telemetry-joint-metric__value">
+                                {hasValue ? value.toFixed(2) : '—'}
+                                {hasValue && <span>{` ${metric.unit}`}</span>}
+                              </strong>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
           </section>
         )}
 

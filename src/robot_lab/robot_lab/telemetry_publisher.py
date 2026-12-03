@@ -134,12 +134,28 @@ class RobotTelemetryPublisher(Node):
             )
             self.joint_temperatures[index] = min(self.joint_temperatures[index], 100.0)
 
+            # Demo-only simulated health events.
+            phase = t % 30
+            health_metric = None
+
+            if index == 2 and 12 <= phase < 7:
+                health_state = "WARNING"
+                health_metric = "vibration"
+            elif index == 4 and 10 <= phase < 14:
+                health_state = "CRITICAL"
+                health_metric = "torque"
+            else:
+                health_state = "NORMAL"
+                health_metric = None
+
             joints.append(
                 {
                     "name": joint_name,
                     "state": (
                         "ON" if self.robot_enabled and self.servo_enabled else "OFF"
                     ),
+                    "health_state": health_state,
+                    "health_metric": health_metric,
                     "load": round(joint_load * 100.0, 1),
                     "temperature": round(self.joint_temperatures[index], 2),
                     "current": round(joint_current, 2),
@@ -153,8 +169,14 @@ class RobotTelemetryPublisher(Node):
             default=self.ambient_temperature,
         )
         # Demo estimate of whole-robot electrical input power; not a hardware measurement.
-        load_factor = {"IDLE": 0.0, "NORMAL": 0.5, "HEAVY": 0.9}.get(self.operating_mode, 0.0)
-        robot_power_w = (80.0 + (420.0 * load_factor)) if self.robot_enabled and self.servo_enabled else 0.0
+        load_factor = {"IDLE": 0.0, "NORMAL": 0.5, "HEAVY": 0.9}.get(
+            self.operating_mode, 0.0
+        )
+        robot_power_w = (
+            (80.0 + (420.0 * load_factor))
+            if self.robot_enabled and self.servo_enabled
+            else 0.0
+        )
         robot_vibration = (
             math.sqrt(sum(joint["vibration"] ** 2 for joint in joints) / len(joints))
             if joints
