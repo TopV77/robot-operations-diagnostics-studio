@@ -34,6 +34,16 @@ body {
   border-right: 1px solid #303d49;
 }
 
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-menu-toggle {
+  display: none;
+}
+
 .sidebar h2 {
   font-size: 18px;
   letter-spacing: 3px;
@@ -331,14 +341,18 @@ header span {
   background: #ff922e;
 }
 
-.joint-history-chart__plot .load-strip-row {
+.joint-history-chart__load-strip {
+  margin-top: 12px;
+}
+
+.joint-history-chart__load-strip .load-strip-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 0;
 }
 
-.joint-history-chart__plot .load-strip-label {
+.joint-history-chart__load-strip .load-strip-label {
   flex: 0 0 42px;
   text-align: right;
   font-size: 14px;
@@ -346,7 +360,7 @@ header span {
   color: #f1f5f9;
 }
 
-.joint-history-chart__plot .load-strip {
+.joint-history-chart__load-strip .load-strip {
   flex: 1;
   min-width: 0;
   height: 10px;
@@ -907,9 +921,9 @@ header span {
 }
 
 @media (max-width: 850px) {
-  .telemetry-metric-grid {
-    grid-template-columns: 1fr;
-  }
+  .telemetry-state-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 
   .telemetry-state-grid {
     grid-template-columns: 1fr;
@@ -1007,7 +1021,6 @@ header span {
 }
 .joint-history-chart--compact .joint-history-chart__controls select { min-width: 140px; }
 .joint-history-chart__plot { height: 360px; }
-.joint-history-chart--compact .joint-history-chart__plot { height: 280px; }
 .joint-history-chart__empty { padding: 36px 12px; color: #91a0ae; text-align: center; }
 @media (max-width: 900px) {
   .joint-history-panel__toolbar { grid-template-columns: 44px minmax(0, 1fr); }
@@ -1023,7 +1036,6 @@ header span {
   .joint-history-chart--compact .joint-history-chart__controls { width: 100%; }
   .joint-history-chart__controls label { flex: 1 1 0; min-width: 0; }
   .joint-history-chart__controls select { width: 100%; min-width: 0; }
-  .joint-history-chart__plot, .joint-history-chart--compact .joint-history-chart__plot { height: 250px; }
 }
 
 .status-badge {
@@ -1308,7 +1320,7 @@ header span {
 @media (max-width: 1000px) {
   .telemetry-overview-grid,
   .telemetry-joint-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -1316,5 +1328,269 @@ header span {
   .telemetry-overview-grid,
   .telemetry-joint-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Tablet: move the sidebar above the page and use two-column card grids. */
+@media (max-width: 900px) {
+  .dashboard {
+    flex-direction: column;
+  }
+
+  .sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 18px 24px;
+  border-right: 0;
+  border-bottom: 1px solid #303d49;
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+}
+
+.sidebar-menu-toggle {
+  display: none;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.sidebar nav button {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+}
+
+  .main-content {
+    width: 100%;
+    min-width: 0;
+    padding: 28px;
+  }
+
+.overview-gauge-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+}
+
+/* Mobile: use one-column page grids and compact spacing. */
+@media (max-width: 600px) {
+  .sidebar {
+    position: relative;
+    z-index: 20;
+    padding: 18px 0;
+  }
+
+  .sidebar-nav-anchor {
+    position: relative;
+    width: 100%;
+  }
+
+  .sidebar-header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+  }
+
+  .sidebar-header h2 {
+    position: absolute;
+    left: 50%;
+    margin: 0;
+    transform: translateX(-50%);
+  }
+
+  .sidebar-menu-toggle {
+    display: inline-flex;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    z-index: 22;
+  }
+
+  .sidebar-menu-toggle svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
+  .sidebar nav {
+    display: none;
+    position: absolute;
+    top: 40px;
+    left: 0;
+    z-index: 21;
+    flex-direction: column;
+    width: min(310px, 100%);
+    margin: 0;
+    padding: 8px;
+    background: #19232e;
+    border: 1px solid #354451;
+    border-radius: 0 0 10px 0;
+  }
+
+  .sidebar nav.is-open {
+    display: flex;
+  }
+
+.sidebar nav button {
+  width: 100%;
+  flex: 0 0 auto;
+  white-space: normal;
+}
+
+  .sidebar h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  .main-content {
+    padding: 14px;
+  }
+
+  header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 16px;
+  }
+
+  header h1 {
+    font-size: 22px;
+  }
+
+  .page-panel {
+    margin-top: 20px;
+    padding: 16px;
+  }
+
+  .overview-gauge-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: 6px;
+    overflow-x: hidden;
+    padding: 2px 0;
+  }
+
+  .metric-gauge-card {
+    min-width: 0;
+    padding: 10px 6px 8px;
+  }
+
+  .metric-card-heading {
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .metric-card-heading h3 {
+    font-size: clamp(0.65rem, 2.5vw, 0.85rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .metric-normal,
+  .metric-warning {
+    font-size: clamp(0.42rem, 1.8vw, 0.58rem);
+    letter-spacing: 0.02em;
+  }
+
+  .metric-gauge-subheading {
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+    font-size: 0.55rem;
+  }
+
+  .metric-gauge-description {
+    min-height: 2.4em;
+    margin-top: 4px;
+    font-size: 0.55rem;
+    line-height: 1.2;
+  }
+
+  .metric-gauge {
+    width: 100%;
+    max-width: none;
+    margin-top: 0;
+  }
+
+  .metric-gauge-value {
+    font-size: 31px;
+  }
+
+  .metric-gauge-unit {
+    font-size: 14px;
+  }
+
+  .metric-gauge-limit {
+    font-size: 11px;
+  }
+
+  .setting-row {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .setting-input {
+    align-self: stretch;
+    width: 100%;
+    flex-basis: auto;
+    grid-template-columns: minmax(0, 1fr) 70px;
+  }
+
+  .diagnostic-chart-with-load .load-strip {
+    margin-right: 4px;
+    margin-left: 4px;
+  }
+
+.diagnostic-chart-with-load .load-strip-row {
+  margin-top: 26px;
+  }
+
+  .joint-history-chart--compact .joint-history-chart__controls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .joint-history-chart__controls label {
+    align-items: stretch;
+    flex: 1 1 100%;
+    flex-direction: column;
+  }
+
+  .joint-history-chart__controls select {
+    width: 100%;
+    min-width: 0;
+  }
+
+    .joint-history-panel__layout-toggle {
+    display: none;
   }
 }

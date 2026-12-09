@@ -113,8 +113,8 @@ function App() {
   const [primaryJointHistory, setPrimaryJointHistory] = useState<JointHistorySelection>({ jointIndex: 0, metric: 'temperature' })
   const [secondaryJointHistory, setSecondaryJointHistory] = useState<JointHistorySelection>({ jointIndex: 1, metric: 'current' })
 
-
   const [activePage, setActivePage] = useState('Overview')
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
 
   const [diagnosticHistory, setDiagnosticHistory] = useState<DiagnosticHistoryEntry[]>([])
 
@@ -329,10 +329,11 @@ function App() {
           chartTicks={chartTicks}
           chartWidth={jointHistoryChartWidth}
           onResize={setJointHistoryChartWidth}
-          controls={renderJointHistoryControls(
-            selection,
-            updateSelection
-          )}
+          controls={
+            compact
+              ? renderJointHistoryControls(selection, updateSelection)
+              : undefined
+          }
           loadStrip={<LoadStrip chartData={chartData} />}
         />
       </div>
@@ -581,19 +582,42 @@ function App() {
 
   return (
     <div className="dashboard">
+
       <aside className="sidebar">
-        <h2>ROBOTICS</h2>
-        <nav>
-          {['Overview', 'Diagnostics', 'Telemetry', 'Settings'].map((page) => (
+        <div className="sidebar-nav-anchor">
+          <div className="sidebar-header">
             <button
-              key={page}
-              className={activePage === page ? 'active' : ''}
-              onClick={() => setActivePage(page)}
+              className="sidebar-menu-toggle"
+              type="button"
+              aria-label={isMobileNavOpen ? "Close navigation" : "Open navigation"}
+              aria-expanded={isMobileNavOpen}
+              aria-controls="primary-navigation"
+              onClick={() => setIsMobileNavOpen((open) => !open)}
             >
-              {page}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {isMobileNavOpen ? (
+                  <path d="M6 6l12 12M18 6L6 18" />
+                ) : (
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                )}
+              </svg>
             </button>
-          ))}
-        </nav>
+            <h2>ROBOTICS</h2>
+          </div>
+          <nav id="primary-navigation"
+            className={isMobileNavOpen ? "is-open" : ""}
+            aria-label="Main navigation">
+            {['Overview', 'Diagnostics', 'Telemetry', 'Settings'].map((page) => (
+              <button
+                key={page}
+                className={activePage === page ? 'active' : ''}
+                onClick={() => setActivePage(page)}
+              >
+                {page}
+              </button>
+            ))}
+          </nav>
+        </div>
       </aside>
 
       <main className="main-content">

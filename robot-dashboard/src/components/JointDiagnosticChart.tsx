@@ -33,6 +33,7 @@ type JointDiagnosticChartProps = {
     chartWidth: number;
     onResize: (width: number) => void;
     controls?: ReactNode;
+
     loadStrip?: ReactNode;
 };
 
@@ -40,30 +41,16 @@ export default function JointDiagnosticChart({
     jointName,
     metric,
     series,
-    compact = false,
     chartTicks,
     chartWidth,
     onResize,
-    controls,
     loadStrip,
 }: JointDiagnosticChartProps) {
     const fillId = `joint-diagnostic-fill-${jointName}-${metric.label}`
         .replace(/[^a-zA-Z0-9_-]/g, "-");
 
     return (
-        <article
-            className={
-                "joint-history-chart" +
-                (compact ? " joint-history-chart--compact" : "")
-            }
-        >
-            {compact && (
-                <div className="joint-history-chart__heading">
-                    <h3>{`${jointName} · ${metric.label}`}</h3>
-                    {controls}
-                </div>
-            )}
-
+        <article className="joint-history-chart">
             {series.length === 0 ? (
                 <p className="joint-history-chart__empty">
                     Waiting for joint telemetry…
@@ -72,7 +59,7 @@ export default function JointDiagnosticChart({
                 <div className="telemetry-chart joint-history-chart__plot">
                     <ResponsiveContainer
                         width="100%"
-                        height={compact ? 260 : 340}
+                        height={340}
                         onResize={onResize}
                     >
                         <ComposedChart
@@ -129,7 +116,11 @@ export default function JointDiagnosticChart({
                                 tickFormatter={(value) =>
                                     `${Number(value).toFixed(0)} ${metric.unit}`
                                 }
-                                tick={{ fill: "#f1f5f9", fontSize: 14, fontWeight: 600 }}
+                                tick={{
+                                    fill: "#f1f5f9",
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                }}
                                 axisLine={{ stroke: "#526477" }}
                                 tickLine={{ stroke: "#526477" }}
                             />
@@ -142,8 +133,16 @@ export default function JointDiagnosticChart({
                                     x2="0"
                                     y2="1"
                                 >
-                                    <stop offset="0%" stopColor={metric.color} stopOpacity={0.32} />
-                                    <stop offset="100%" stopColor={metric.color} stopOpacity={0.04} />
+                                    <stop
+                                        offset="0%"
+                                        stopColor={metric.color}
+                                        stopOpacity={0.32}
+                                    />
+                                    <stop
+                                        offset="100%"
+                                        stopColor={metric.color}
+                                        stopOpacity={0.04}
+                                    />
                                 </linearGradient>
                             </defs>
 
@@ -170,7 +169,6 @@ export default function JointDiagnosticChart({
                                         cy={cy}
                                         chartWidth={chartWidth}
                                         plotLeft={54}
-
                                         value={payload.value}
                                         unit={metric.unit}
                                         bubbleColor={metric.color}
@@ -184,7 +182,11 @@ export default function JointDiagnosticChart({
                 </div>
             )}
 
-            {loadStrip}
+            {loadStrip && (
+                <div className="joint-history-chart__load-strip">
+                    {loadStrip}
+                </div>
+            )}
         </article>
     );
 }

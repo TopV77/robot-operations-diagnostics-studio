@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { ReactNode } from "react";
 import {
     Area,
@@ -16,12 +17,10 @@ type DiagnosticChartPoint = {
 
 type DiagnosticChartProps = {
     data: DiagnosticChartPoint[];
-
     dataKey: string;
     name: string;
     color: string;
     gradientId: string;
-
     height: number;
     yAxisWidth: number;
     yDomain: [number, number];
@@ -55,6 +54,24 @@ export default function DiagnosticChart({
     xTickMode = "ends-and-middle",
     renderActiveDot,
 }: DiagnosticChartProps) {
+    const [isMobile, setIsMobile] = useState(
+        () =>
+            typeof window !== "undefined" &&
+            window.matchMedia("(max-width: 600px)").matches,
+    );
+
+    useEffect(() => {
+        const mediaQuery = window.matchMedia("(max-width: 600px)");
+        const updateIsMobile = () => setIsMobile(mediaQuery.matches);
+
+        updateIsMobile();
+        mediaQuery.addEventListener("change", updateIsMobile);
+
+        return () => {
+            mediaQuery.removeEventListener("change", updateIsMobile);
+        };
+    }, []);
+
     const chartTicks =
         data.length > 1
             ? Array.from({ length: 5 }, (_, i) => {
@@ -82,16 +99,21 @@ export default function DiagnosticChart({
                     ticks={chartTicks}
                     interval={0}
                     tick={({ x, y, payload, index }) => {
+                        const lastIndex = chartTicks.length - 1;
+                        const middleIndex = Math.floor(lastIndex / 2);
+
+                        const shouldShowThreeTicks =
+                            isMobile || xTickMode === "ends-and-middle";
+
                         if (
-                            xTickMode === "ends-and-middle" &&
+                            shouldShowThreeTicks &&
                             index !== 0 &&
-                            index !== 2 &&
-                            index !== 4
+                            index !== middleIndex &&
+                            index !== lastIndex
                         ) {
                             return null;
                         }
 
-                        const lastIndex = chartTicks.length - 1;
                         const anchor =
                             index === 0
                                 ? "start"
