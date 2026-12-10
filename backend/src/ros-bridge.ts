@@ -1,15 +1,61 @@
 // @ts-ignore -- ROSLIB 2.1.0 declaration resolution issue
 import { Ros, Topic } from "roslib";
 import { EventEmitter } from "node:events";
+import {
+    RobotTelemetrySchema,
+    RobotDiagnosticsSchema,
+} from "./robot-schemas.js";
 
-export type RobotEventType =
-    | "telemetry"
-    | "diagnostics";
-
-export interface RobotEvent {
-    type: RobotEventType;
-    data: Record<string, any>;
+export interface JointTelemetry {
+    name: string;
+    state: string;
+    health_state: string;
+    health_metric: "vibration" | "torque" | null;
+    load: number;
+    temperature: number;
+    current: number;
+    torqueNm: number;
+    vibration: number;
 }
+
+export interface RobotTelemetry {
+    robot_id: string;
+    load_mode: string;
+    state: string;
+    temperature: number;
+    robot_power_w: number;
+    vibration: number;
+    timestamp: number;
+    servo_state: string;
+    joints: JointTelemetry[];
+    receivedAt: string;
+}
+
+export interface RobotDiagnostics {
+    robot_id: string;
+    status: string;
+    faults: string[];
+    temperature: number;
+    robot_power_w: number;
+    vibration: number;
+    demo_thresholds: {
+        temperature: number;
+        robot_power_w: number;
+        vibration: number;
+    };
+    demo_only: boolean;
+    receivedAt: string;
+}
+
+export type RobotEvent =
+    | {
+        type: "telemetry";
+        data: RobotTelemetry;
+    }
+    | {
+        type: "diagnostics";
+        data: RobotDiagnostics;
+    };
 
 const ROSBRIDGE_URL =
     process.env.ROSBRIDGE_URL || "ws://192.168.64.2:9090";
@@ -18,8 +64,8 @@ export const robotEvents = new EventEmitter();
 
 let rosConnected = false;
 
-let latestTelemetry: Record<string, any> | null = null;
-let latestDiagnostics: Record<string, any> | null = null;
+let latestTelemetry: RobotTelemetry | null = null;
+let latestDiagnostics: RobotDiagnostics | null = null;
 
 export const ros = new Ros({
     url: ROSBRIDGE_URL,
@@ -45,21 +91,25 @@ const telemetryTopic = new Topic({
     messageType: "std_msgs/msg/String",
 });
 
-telemetryTopic.subscribe((message: any) => {
+telemetryTopic.subscribe((message: { data: string }) => {
     try {
-        const data = JSON.parse(message.data);
+        const result = RobotTelemetrySchema.safeParse(
+            JSON.parse(message.data)
+        );
 
-        const telemetry = {
-            ...JSON.parse(message.data),
+        if (!result.success) {
+            console.error(
+                "Invalid telemetry data:",
+                result.error.issues
+            );
+            return;
+        }
+
+        const data = result.data;
+        const telemetry: RobotTelemetry = {
+            ...data,
             receivedAt: new Date().toISOString(),
         };
-
-        latestTelemetry = telemetry;
-
-        robotEvents.emit("update", {
-            type: "telemetry",
-            data: telemetry,
-        } satisfies RobotEvent);
 
         latestTelemetry = telemetry;
 
@@ -73,22 +123,31 @@ telemetryTopic.subscribe((message: any) => {
     }
 });
 
-
 const diagnosticsTopic = new Topic({
     ros,
     name: "/robot/diagnostics",
     messageType: "std_msgs/msg/String",
 });
 
-diagnosticsTopic.subscribe((message: any) => {
+diagnosticsTopic.subscribe((message: { data: string }) => {
     try {
-        const data = JSON.parse(message.data);
+        const result = RobotDiagnosticsSchema.safeParse(
+            JSON.parse(message.data)
+        );
 
-        const diagnostics = {
+        if (!result.success) {
+            console.error(
+                "Invalid diagnostics data:",
+                result.error.issues
+            );
+            return;
+        }
+
+        const data = result.data;
+        const diagnostics: RobotDiagnostics = {
             ...data,
             receivedAt: new Date().toISOString(),
         };
-
         latestDiagnostics = diagnostics;
 
         robotEvents.emit("update", {
@@ -101,14 +160,14 @@ diagnosticsTopic.subscribe((message: any) => {
     }
 });
 
-export function getRosConnectionStatus() {
+export function getRosConnectionStatus(): boolean {
     return rosConnected;
 }
 
-export function getLatestTelemetry() {
+export function getLatestTelemetry(): RobotTelemetry | null {
     return latestTelemetry;
 }
 
-export function getLatestDiagnostics() {
+export function getLatestDiagnostics(): RobotDiagnostics | null {
     return latestDiagnostics;
 }
