@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import * as ROSLIB from 'roslib'
-import { ros, robotEnableService, servoEnableService } from './ros'
+import { robotEnableService, servoEnableService } from './ros'
+import type { Topic } from 'roslib'
 import { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"
 import GaugeCard from './components/GaugeCard'
 import StatusBadge from './components/StatusBadge'
@@ -103,9 +103,9 @@ function App() {
     status: 'WAITING',
     faults: [],
   })
-  const [demoThresholdStatus, setDemoThresholdStatus] = useState<DemoThresholdStatus | null>(null)
+  const [demoThresholdStatus] = useState<DemoThresholdStatus | null>(null)
   const [demoSecondsRemaining, setDemoSecondsRemaining] = useState(0)
-  const demoThresholdCommandTopic = useRef<ROSLIB.Topic | null>(null)
+  const demoThresholdCommandTopic = useRef<Topic | null>(null)
 
   const [selectedJointIndex, setSelectedJointIndex] = useState(0)
   const [isJointHistorySplit, setIsJointHistorySplit] = useState(false)
@@ -122,10 +122,21 @@ function App() {
     ? new Date(telemetryHistory[telemetryHistory.length - 1].timestamp).getTime()
     : 0
 
+  const telemetryRangeEnd = telemetryHistory.length > 0
+    ? chartWindowEnd
+    : Date.now()
+
+  const telemetryRangeStart =
+    telemetryRangeEnd - telemetryRangeMinutes * 60 * 1000
+
   const chartData = telemetryHistory
     .filter((entry) => {
       const timestamp = new Date(entry.timestamp).getTime()
-      return chartWindowEnd - timestamp <= 100 * 1000
+
+      return (
+        timestamp >= telemetryRangeStart &&
+        timestamp <= telemetryRangeEnd
+      )
     })
     .map((entry) => ({
       ...entry,
@@ -139,23 +150,6 @@ function App() {
       return first + ((last - first) * i) / 4
     })
     : chartData.map((entry) => entry.timestampMs)
-
-  const telemetryRangeEnd = telemetryHistory.length > 0
-    ? chartWindowEnd
-    : Date.now()
-
-  const telemetryRangeStart =
-    telemetryRangeEnd - telemetryRangeMinutes * 60 * 1000
-
-  const telemetryRangeData = telemetryHistory
-    .filter((entry) => {
-      const timestamp = new Date(entry.timestamp).getTime()
-      return timestamp >= telemetryRangeStart && timestamp <= telemetryRangeEnd
-    })
-    .map((entry) => ({
-      ...entry,
-      timestampMs: new Date(entry.timestamp).getTime(),
-    }))
 
   const latestLoadMode = telemetryHistory.length > 0
     ? telemetryHistory[telemetryHistory.length - 1].loadMode
@@ -304,11 +298,15 @@ function App() {
 
     const series = chartData.map((entry) => {
       const joint = entry.joints?.[selection.jointIndex];
-      const rawValue = joint ? joint[selection.metric] : null;
+      const rawValue = joint
+        ? selection.metric === 'torque'
+          ? joint.torque
+          : joint[selection.metric]
+        : null;
       const value =
-        rawValue === null
+        rawValue == null
           ? null
-          : selection.metric === "torque"
+          : selection.metric === 'torque'
             ? Math.abs(rawValue)
             : rawValue;
 
@@ -363,132 +361,136 @@ function App() {
     return () => window.clearInterval(countdown)
   }, [demoThresholdStatus?.active])
 
+
   useEffect(() => {
-    const telemetryTopic = new ROSLIB.Topic({
-      ros,
-      name: '/robot/telemetry',
-      messageType: 'std_msgs/msg/String',
-    })
+    console.log('Robot API effect: SETUP')
+    const socket = new WebSocket(
+      'ws://192.168.64.2:3001/api/stream'
+    )
 
-    telemetryTopic.subscribe((message) => {
-      const rosMessage = message as { data: string }
-      const data = JSON.parse(rosMessage.data)
+    socket.onopen = () => {
+      console.log('Connected to Robot API')
+    }
 
-      setTelemetry({
-        temperature: data.temperature,
-        robotPowerW: data.robot_power_w,
-        vibration: data.vibration,
-        state: data.state,
-        servoState: data.servo_state,
-        loadMode: String(data.load_mode ?? 'IDLE').toUpperCase(),
-        joints: Array.isArray(data.joints)
-          ? data.joints.map((joint: any) => ({
-            ...joint,
-            torque: Number(joint.torqueNm ?? 0),
-          }))
-          : [],
-      })
+    socket.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data)
 
-      setLastTelemetryUpdate(new Date())
+        if (message.type === 'telemetry') {
+          const data = message.data
 
-      const now = new Date()
-
-      setTelemetryHistory((history) => [
-        ...history.filter(
-          (entry) => now.getTime() - new Date(entry.timestamp).getTime() < 20 * 60 * 1000),
-        {
-          timestamp: now.toISOString(),
-          temperature: data.temperature,
-          robotPowerW: data.robot_power_w,
-          vibration: data.vibration,
-          loadMode: data.load_mode,
-          joints: Array.isArray(data.joints)
+          const joints: JointTelemetry[] = Array.isArray(data.joints)
             ? data.joints.map((joint: any) => ({
               ...joint,
               torque: Number(joint.torqueNm ?? 0),
             }))
-            : [],
-        },
-      ])
-    })
+            : []
 
-    const diagnosticsTopic = new ROSLIB.Topic({
-      ros,
-      name: '/robot/diagnostics',
-      messageType: 'std_msgs/msg/String',
-    })
+          setTelemetry({
+            temperature: data.temperature,
+            robotPowerW: data.robot_power_w,
+            vibration: data.vibration,
+            state: data.state,
+            servoState: data.servo_state,
+            loadMode: data.load_mode,
+            joints,
+          })
 
-    const demoThresholdStatusTopic = new ROSLIB.Topic({
-      ros,
-      name: '/robot/demo_threshold_status',
-      messageType: 'std_msgs/msg/String',
-    })
-    const thresholdCommandTopic = new ROSLIB.Topic({
-      ros,
-      name: '/robot/demo_thresholds',
-      messageType: 'std_msgs/msg/String',
-    })
-    demoThresholdCommandTopic.current = thresholdCommandTopic
-    demoThresholdStatusTopic.subscribe((message) => {
-      const rosMessage = message as { data: string }
-      const data = JSON.parse(rosMessage.data) as DemoThresholdStatus
-      setDemoThresholdStatus(data)
-      setDemoSecondsRemaining(data.seconds_remaining)
-    })
+          const now = new Date(data.receivedAt || Date.now())
 
-    diagnosticsTopic.subscribe((message) => {
-      const rosMessage = message as { data: string }
-      const data = JSON.parse(rosMessage.data)
+          setLastTelemetryUpdate(now)
 
-      setDiagnostics({
-        status: data.status,
-        faults: data.faults,
-      })
-
-      const now = new Date()
-      const currentFaults = new Set<string>(data.faults)
-      const previousFaults = activeFaults.current
-
-      currentFaults.forEach((fault) => {
-        if (!previousFaults.has(fault)) {
-          previousFaults.set(fault, now.toISOString())
-
-          setDiagnosticHistory((history) => [
-            ...history,
+          setTelemetryHistory((history) => [
+            ...history.filter(
+              (entry) =>
+                now.getTime() -
+                new Date(entry.timestamp).getTime() < 20 * 60 * 1000
+            ),
             {
               timestamp: now.toISOString(),
-              event: `${fault} appeared`,
-              status: data.status,
-              faultDuration: null,
+              temperature: data.temperature,
+              robotPowerW: data.robot_power_w,
+              vibration: data.vibration,
+              loadMode: data.load_mode,
+              joints,
             },
           ])
         }
-      })
 
-      previousFaults.forEach((startedAt, fault) => {
-        if (!currentFaults.has(fault)) {
-          const durationMs = now.getTime() - new Date(startedAt).getTime()
+        if (message.type === 'diagnostics') {
+          const data = message.data
 
-          setDiagnosticHistory((history) => [
-            ...history,
-            {
-              timestamp: now.toISOString(),
-              event: `${fault} cleared`,
-              status: data.status,
-              faultDuration: durationMs,
-            },
-          ])
+          setDiagnostics({
+            status: data.status,
+            faults: data.faults,
+          })
 
-          previousFaults.delete(fault)
+          const now = new Date(data.receivedAt || Date.now())
+          const currentFaults = new Set<string>(data.faults)
+          const previousFaults = activeFaults.current
+
+          currentFaults.forEach((fault) => {
+            if (!previousFaults.has(fault)) {
+              previousFaults.set(fault, now.toISOString())
+
+              setDiagnosticHistory((history) => [
+                ...history,
+                {
+                  timestamp: now.toISOString(),
+                  event: `${fault} appeared`,
+                  status: data.status,
+                  faultDuration: null,
+                },
+              ])
+            }
+          })
+
+          previousFaults.forEach((startedAt, fault) => {
+            if (!currentFaults.has(fault)) {
+              const durationMs =
+                now.getTime() - new Date(startedAt).getTime()
+
+              setDiagnosticHistory((history) => [
+                ...history,
+                {
+                  timestamp: now.toISOString(),
+                  event: `${fault} cleared`,
+                  status: data.status,
+                  faultDuration: durationMs,
+                },
+              ])
+
+              previousFaults.delete(fault)
+            }
+          })
         }
-      })
-    })
+      } catch (error) {
+        console.error('Invalid API message:', error)
+      }
+    }
+
+    socket.onerror = (error) => {
+      console.error('Robot API WebSocket error:', error)
+    }
+
+    socket.onclose = () => {
+      console.log('Disconnected from Robot API')
+    }
 
     return () => {
-      telemetryTopic.unsubscribe()
-      diagnosticsTopic.unsubscribe()
-      demoThresholdStatusTopic.unsubscribe()
-      demoThresholdCommandTopic.current = null
+      console.log('Robot API effect: CLEANUP', socket.readyState)
+
+      socket.onopen = null
+      socket.onmessage = null
+      socket.onerror = null
+      socket.onclose = null
+
+      if (
+        socket.readyState === WebSocket.CONNECTING ||
+        socket.readyState === WebSocket.OPEN
+      ) {
+        socket.close()
+      }
     }
   }, [])
 
@@ -1072,8 +1074,9 @@ function App() {
         )}
 
         {activePage === 'Telemetry' && (
-          <section className="page-panel telemetry-page">
-            <h2>Telemetry</h2>
+          <section className="page-panel telemetry-page"
+            aria-labelledby="telemetry-page-title">
+            <h2 id="telemetry-page-title">Telemetry</h2>
 
             <div className="telemetry-page-status">
               <div>
@@ -1082,6 +1085,7 @@ function App() {
                     ? 'is-live'
                     : 'is-stale'
                     }`}
+                  aria-hidden="true"
                 />
                 <strong>
                   {lastTelemetryUpdate === null
@@ -1097,10 +1101,12 @@ function App() {
                 </span>
               </div>
 
-              <div className="telemetry-range-control" aria-label="Telemetry time range">
+              <div className="telemetry-range-control" role="group" aria-label="Telemetry time range">
                 {[1, 5, 20].map((minutes) => (
                   <button
+                    type="button"
                     key={minutes}
+                    aria-pressed={telemetryRangeMinutes === minutes}
                     className={telemetryRangeMinutes === minutes ? 'active' : ''}
                     onClick={() => setTelemetryRangeMinutes(minutes)}
                   >
@@ -1120,7 +1126,7 @@ function App() {
                     key={metric.title}
                   >
                     <div className="telemetry-value-tile__heading">
-                      <span>{metric.title}</span>
+                      <h3>{metric.title}</h3>
                       <strong className={isWarning ? 'is-warning' : 'is-normal'}>
                         {isWarning ? 'WARNING' : 'NORMAL'}
                       </strong>
@@ -1138,16 +1144,16 @@ function App() {
             <div className="telemetry-state-grid">
               <article className="telemetry-state-card">
                 <span>Robot state</span>
-                <strong>{telemetry.state}</strong>
+                <h3>{telemetry.state}</h3>
               </article>
 
               <article className="telemetry-state-card">
-                <span>Servo state</span>
+                <h3>Servo state</h3>
                 <strong>{telemetry.servoState}</strong>
               </article>
 
               <article className="telemetry-state-card">
-                <span>Load mode</span>
+                <h3>Load mode</h3>
                 <strong>{latestLoadMode}</strong>
               </article>
             </div>

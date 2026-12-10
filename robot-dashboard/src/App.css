@@ -1,3 +1,8 @@
+:focus-visible {
+  outline: 3px solid #56c7b5;
+  outline-offset: 3px;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -16,9 +21,16 @@ body,
 }
 
 body {
-  font-family: Arial, sans-serif;
+  font-family: 'IBM Plex Sans', sans-serif;
   background: #111820;
   color: #e8edf2;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 .dashboard {
@@ -342,14 +354,14 @@ header span {
 }
 
 .joint-history-chart__load-strip {
-  margin-top: 12px;
+  margin-top: 0;
 }
 
 .joint-history-chart__load-strip .load-strip-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 0;
+  margin-top: 8px;
 }
 
 .joint-history-chart__load-strip .load-strip-label {
@@ -367,8 +379,8 @@ header span {
   display: flex;
   overflow: hidden;
   border-radius: 2.5px;
-  margin-left: 4px;
-  margin-right: 2px;
+  margin-left: 20px;
+  margin-right: 8px;
 }
 
 @media (max-width: 700px) {
@@ -1020,7 +1032,7 @@ header span {
   flex-wrap: nowrap;
 }
 .joint-history-chart--compact .joint-history-chart__controls select { min-width: 140px; }
-.joint-history-chart__plot { height: 360px; }
+.joint-history-chart__plot { height: 340px; margin-top: 16px; }
 .joint-history-chart__empty { padding: 36px 12px; color: #91a0ae; text-align: center; }
 @media (max-width: 900px) {
   .joint-history-panel__toolbar { grid-template-columns: 44px minmax(0, 1fr); }
@@ -1184,10 +1196,16 @@ header span {
   gap: 18px;
 }
 
-.telemetry-value-tile__heading > span,
-.telemetry-joint-tile__heading h4 {
+.telemetry-value-tile__heading > h3 {
   margin: 0;
+  font-size: 1.1rem;
   font-weight: 600;
+}
+
+.telemetry-value-tile__value,
+.telemetry-last-update {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .telemetry-value-tile__heading strong,
@@ -1258,7 +1276,9 @@ header span {
 }
 
 .telemetry-joint-tile__heading h4 {
+  margin: 0;
   font-size: 1rem;
+  font-weight: 600;
 }
 
 .telemetry-joint-tile__metrics {
@@ -1278,17 +1298,9 @@ header span {
   padding: 2px;
 }
 
-.telemetry-joint-metric.is-warning {
-  border-color: #f0bd55;
-}
-
-.telemetry-joint-metric.is-critical {
-  border-color: #ff7468;
-}
-
-.telemetry-joint-metric label {
-  color: #aab8c5;
-  font-size: 0.85rem;
+.telemetry-joint-metric__value {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .telemetry-joint-metric select {
@@ -1568,10 +1580,6 @@ header span {
   .diagnostic-chart-with-load .load-strip {
     margin-right: 4px;
     margin-left: 4px;
-  }
-
-.diagnostic-chart-with-load .load-strip-row {
-  margin-top: 26px;
   }
 
   .joint-history-chart--compact .joint-history-chart__controls {

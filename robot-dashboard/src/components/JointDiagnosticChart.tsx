@@ -41,9 +41,11 @@ export default function JointDiagnosticChart({
     jointName,
     metric,
     series,
+    compact,
     chartTicks,
     chartWidth,
     onResize,
+    controls,
     loadStrip,
 }: JointDiagnosticChartProps) {
     const fillId = `joint-diagnostic-fill-${jointName}-${metric.label}`
@@ -51,6 +53,11 @@ export default function JointDiagnosticChart({
 
     return (
         <article className="joint-history-chart">
+            {compact && controls && (
+                <div className="joint-history-chart__controls">
+                    {controls}
+                </div>
+            )}
             {series.length === 0 ? (
                 <p className="joint-history-chart__empty">
                     Waiting for joint telemetry…
@@ -64,7 +71,7 @@ export default function JointDiagnosticChart({
                     >
                         <ComposedChart
                             data={series}
-                            margin={{ top: 12, right: 2, bottom: 18 }}
+                            margin={{ top: 16, right: 2, bottom: 0 }}
                         >
                             <CartesianGrid
                                 stroke="#465a6d"
