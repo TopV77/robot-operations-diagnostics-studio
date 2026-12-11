@@ -4,27 +4,27 @@ import { render, screen } from '@testing-library/react'
 import StatusBadge from './StatusBadge'
 
 describe('StatusBadge', () => {
-    it('renders a warning status', () => {
+    it('renders warning status', () => {
         render(<StatusBadge status="warning" />)
 
         expect(screen.getByText('WARNING')).toBeInTheDocument()
     })
 
-    it('renders a critical status', () => {
+    it('renders critical status', () => {
         render(<StatusBadge status="critical" />)
 
         expect(screen.getByText('CRITICAL')).toBeInTheDocument()
     })
 
-    it('normalizes status to uppercase', () => {
-        render(<StatusBadge status="ok" />)
+    it('normalizes uppercase status', () => {
+        render(<StatusBadge status="WARNING" />)
 
-        expect(screen.getByText('OK')).toBeInTheDocument()
+        expect(screen.getByText('WARNING')).toBeInTheDocument()
     })
 
-    it('falls back to normal for unsupported statuses', () => {
-        render(<StatusBadge status="unknown" />)
+    it('uses unknown as fallback for unsupported status', () => {
+        render(<StatusBadge status="unsupported" />)
 
-        expect(screen.getByText('NORMAL')).toBeInTheDocument()
+        expect(screen.getByText('UNKNOWN')).toBeInTheDocument()
     })
 })

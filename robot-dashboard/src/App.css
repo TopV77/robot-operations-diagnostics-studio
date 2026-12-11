@@ -738,6 +738,18 @@ header span {
   border-color: #ef6262;
 }
 
+.metric-gauge-card--unavailable {
+  border-color: #64748b;
+}
+
+.metric-unavailable {
+  color: #94a3b8;
+}
+
+.metric-gauge-card--unavailable .metric-gauge-progress {
+  stroke: #64748b;
+}
+
 .joint-gauge-selector {
   display: flex;
   justify-content: flex-end;
@@ -1081,6 +1093,12 @@ header span {
 }
 
 .status-badge--idle {
+  color: #aab4c3;
+  background: rgba(100, 116, 139, 0.18);
+  border-color: #64748b;
+}
+
+.status-badge--unknown {
   color: #aab4c3;
   background: rgba(100, 116, 139, 0.18);
   border-color: #64748b;

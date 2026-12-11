@@ -17,7 +17,7 @@ interface Telemetry {
   robotPowerW: number
   vibration: number
   state: string
-  servoState: 'ON' | 'OFF'
+  servoState: 'ON' | 'OFF' | 'UNKNOWN'
   loadMode: string
   joints: JointTelemetry[]
 }
@@ -88,15 +88,17 @@ function App() {
     temperature: 42.0,
     robotPowerW: 290,
     vibration: 0.15,
-    state: 'RUNNING',
-    servoState: 'ON',
-    loadMode: "IDLE",
+    state: 'UNKNOWN',
+    servoState: 'UNKNOWN',
+    loadMode: "UNKNOWN",
     joints: []
   })
 
   const [lastTelemetryUpdate, setLastTelemetryUpdate] = useState<Date | null>(null)
 
   const [telemetryIsStale, setTelemetryIsStale] = useState(true)
+
+  const [apiConnectionStatus, setApiConnectionStatus] = useState<'CONNECTING' | 'CONNECTED' | 'DISCONNECTED'>('CONNECTING')
 
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryHistoryEntry[]>([])
 
@@ -371,6 +373,7 @@ function App() {
 
     socket.onopen = () => {
       console.log('Connected to Robot API')
+      setApiConnectionStatus('CONNECTED')
     }
 
     socket.onmessage = (event) => {
@@ -474,10 +477,12 @@ function App() {
 
     socket.onerror = (error) => {
       console.error('Robot API WebSocket error:', error)
+      setApiConnectionStatus('DISCONNECTED')
     }
 
     socket.onclose = () => {
       console.log('Disconnected from Robot API')
+      setApiConnectionStatus('DISCONNECTED')
     }
 
     return () => {
@@ -635,8 +640,18 @@ function App() {
 
             <div className="robot-status">
               <span className="status-indicator"></span>
-              Robot status: {telemetry.state}
-              <StatusBadge status={diagnostics.status} />
+              Robot state:{' '}
+              {lastTelemetryUpdate === null
+                ? 'Unknown'
+                : telemetryIsStale
+                  ? `Last reported: ${telemetry.state}`
+                  : telemetry.state}
+              {lastTelemetryUpdate !== null && telemetryIsStale && (
+                <StatusBadge status="STALE" />
+              )}
+              {!telemetryIsStale && lastTelemetryUpdate !== null && (
+                <StatusBadge status={diagnostics.status} />
+              )}
             </div>
 
             <div className="overview-load-row">
@@ -645,7 +660,15 @@ function App() {
             </div>
 
             <div className="connection-status">
-              Telemetry: {telemetryIsStale ? 'Stale' : 'Live'}
+              Backend connection: {apiConnectionStatus}
+            </div>
+
+            <div className="connection-status">
+              Telemetry: {lastTelemetryUpdate === null
+                ? 'No data'
+                : telemetryIsStale
+                  ? 'Stale'
+                  : 'Live'}
             </div>
 
             <div className="servo-status">
@@ -655,20 +678,33 @@ function App() {
             <div className="robot-controls">
               <button
                 onClick={startRobot}
-                disabled={telemetry.servoState === 'OFF'}
-              >
+                disabled={
+                  apiConnectionStatus !== 'CONNECTED' ||
+                  telemetryIsStale ||
+                  lastTelemetryUpdate === null ||
+                  telemetry.servoState !== 'ON'
+                }              >
                 Start Robot
               </button>
 
-              <button onClick={stopRobot}>
+              <button
+                onClick={stopRobot}
+                disabled={apiConnectionStatus !== 'CONNECTED'}
+              >
                 Stop Robot
               </button>
 
-              <button onClick={enableServo}>
+              <button
+                onClick={enableServo}
+                disabled={apiConnectionStatus !== 'CONNECTED'}
+              >
                 Servo ON
               </button>
 
-              <button onClick={disableServo}>
+              <button
+                onClick={disableServo}
+                disabled={apiConnectionStatus !== 'CONNECTED'}
+              >
                 Servo OFF
               </button>
             </div>
@@ -677,7 +713,7 @@ function App() {
               <GaugeCard
                 title="Temperature"
                 description="Motor temperature"
-                value={telemetry.temperature}
+                value={lastTelemetryUpdate === null ? null : telemetry.temperature}
                 unit="°C"
                 max={100}
                 decimals={1}
@@ -688,7 +724,7 @@ function App() {
               <GaugeCard
                 title="Robot Power"
                 description="Simulated robot electrical power"
-                value={telemetry.robotPowerW}
+                value={lastTelemetryUpdate === null ? null : telemetry.robotPowerW}
                 unit="W"
                 max={robotPowerGaugeMaxW}
                 decimals={0}
@@ -699,7 +735,7 @@ function App() {
               <GaugeCard
                 title="Vibration"
                 description="Motor vibration"
-                value={telemetry.vibration}
+                value={lastTelemetryUpdate === null ? null : telemetry.vibration}
                 unit="mm/s"
                 max={4}
                 decimals={2}
@@ -729,7 +765,7 @@ function App() {
                 title={`Joint ${selectedJointIndex + 1}`}
                 metricLabel="Temperature"
                 description="Selected joint motor temperature"
-                value={selectedJoint?.temperature ?? 0}
+                value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.temperature}
                 unit="°C"
                 max={100}
                 decimals={1}
@@ -741,7 +777,7 @@ function App() {
                 title={`Joint ${selectedJointIndex + 1}`}
                 metricLabel="Current"
                 description="Selected joint motor current"
-                value={selectedJoint?.current ?? 0}
+                value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.current}
                 unit="A"
                 max={2}
                 decimals={1}
@@ -753,7 +789,7 @@ function App() {
                 title={`Joint ${selectedJointIndex + 1}`}
                 metricLabel="Torque"
                 description="Selected joint torque"
-                value={Math.abs(selectedJoint?.torque ?? 0)}
+                value={lastTelemetryUpdate === null || !selectedJoint ? null : Math.abs(selectedJoint.torque)}
                 unit="Nm"
                 max={jointTorqueGaugeMaxNm}
                 decimals={1}

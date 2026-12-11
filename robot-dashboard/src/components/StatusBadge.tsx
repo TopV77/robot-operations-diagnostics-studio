@@ -1,4 +1,4 @@
-type BadgeStatus = 'idle' | 'normal' | 'heavy' | 'ok' | 'warning' | 'critical'
+type BadgeStatus = 'idle' | 'normal' | 'heavy' | 'ok' | 'warning' | 'critical' | 'unknown'
 
 interface StatusBadgeProps {
     status: string
@@ -15,7 +15,7 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
             normalizedStatus === 'warning' ||
             normalizedStatus === 'critical'
             ? normalizedStatus
-            : 'normal'
+            : 'unknown'
 
     return (
         <span className={`status-badge status-badge--${supportedStatus}`}>

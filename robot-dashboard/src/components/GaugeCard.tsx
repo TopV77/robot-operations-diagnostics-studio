@@ -4,7 +4,7 @@ interface GaugeCardProps {
     title: string
     description: string
     metricLabel?: string
-    value: number
+    value: number | null
     unit: string
     max: number
     decimals: number
@@ -23,8 +23,9 @@ export default function GaugeCard({
     warningAt,
     criticalAt,
 }: GaugeCardProps) {
-    const status =
-        value >= criticalAt
+    const status = value === null
+        ? 'unavailable'
+        : value >= criticalAt
             ? 'critical'
             : value >= warningAt
                 ? 'warning'
@@ -32,15 +33,16 @@ export default function GaugeCard({
 
     const statusLabel = status.toUpperCase()
 
-    // Keep the displayed gauge value within its 0–max scale.
-    const safeValue = Number.isFinite(value)
+    const safeValue = value !== null && Number.isFinite(value)
         ? Math.max(0, Math.min(value, max))
         : 0
 
-    const progress = max > 0 ? (safeValue / max) * 100 : 0
+    const progress = value !== null && max > 0
+        ? (safeValue / max) * 100
+        : 0
+
     const markerRotation = progress * 1.8
 
-    // Each gauge needs a unique SVG gradient ID.
     const gradientId = `gauge-gradient-${useId().replace(/:/g, '')}`
 
     return (
@@ -69,7 +71,11 @@ export default function GaugeCard({
                 className="metric-gauge"
                 viewBox="0 0 200 160"
                 role="img"
-                aria-label={`${title}: ${value.toFixed(decimals)} ${unit}, scale from 0 to ${max} ${unit}`}
+                aria-label={
+                    value === null
+                        ? `${title}: data unavailable`
+                        : `${title}: ${value === null ? '—' : value.toFixed(decimals)} ${unit}, scale from 0 to ${max} ${unit}`
+                }
             >
                 <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="0">
@@ -119,7 +125,7 @@ export default function GaugeCard({
                     y="100"
                     textAnchor="middle"
                 >
-                    {value.toFixed(decimals)}
+                    {value === null ? '—' : value.toFixed(decimals)}
                 </text>
 
                 <text
