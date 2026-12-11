@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { robotEnableService, servoEnableService } from './ros'
 import type { Topic } from 'roslib'
-import { CircleAlert, TriangleAlert, CircleCheck } from "lucide-react"
+import {
+  CircleAlert,
+  TriangleAlert,
+  CircleCheck,
+  Play,
+  Square,
+  Power,
+  PowerOff,
+} from "lucide-react"
 import GaugeCard from './components/GaugeCard'
 import StatusBadge from './components/StatusBadge'
 import DiagnosticChart from "./components/DiagnosticChart"
@@ -180,7 +188,6 @@ function App() {
     } catch {
       // If saved data is unreadable, use the defaults below.
     }
-
     return DEFAULT_ALERT_THRESHOLDS
   })
 
@@ -638,81 +645,117 @@ function App() {
           <section className="page-panel">
             <h2>System Overview</h2>
 
-            <div className="robot-status">
-              <span className="status-indicator"></span>
-              Robot state:{' '}
-              {lastTelemetryUpdate === null
-                ? 'Unknown'
-                : telemetryIsStale
-                  ? `Last reported: ${telemetry.state}`
-                  : telemetry.state}
-              {lastTelemetryUpdate !== null && telemetryIsStale && (
-                <StatusBadge status="STALE" />
-              )}
-              {!telemetryIsStale && lastTelemetryUpdate !== null && (
-                <StatusBadge status={diagnostics.status} />
-              )}
-            </div>
+            <div className="overview-status-grid">
+              <div className="overview-status-left">
+                <div
+                  className={`robot-status robot-status--${lastTelemetryUpdate === null
+                    ? 'waiting'
+                    : telemetryIsStale
+                      ? 'stale'
+                      : diagnostics.status.toLowerCase()
+                    }`}
+                >
+                  <span className="robot-status-label">
+                    Robot state:{' '}
+                    {lastTelemetryUpdate === null
+                      ? 'Unknown'
+                      : telemetryIsStale
+                        ? `Last reported: ${telemetry.state}`
+                        : telemetry.state}
+                  </span>
 
-            <div className="overview-load-row">
-              <span className="overview-load-label">Load</span>
-              <StatusBadge status={telemetry.loadMode || 'IDLE'} />
-            </div>
+                  {lastTelemetryUpdate !== null && (
+                    <StatusBadge
+                      status={telemetryIsStale ? 'STALE' : diagnostics.status}
+                    />
+                  )}
+                </div>
 
-            <div className="connection-status">
-              Backend connection: {apiConnectionStatus}
-            </div>
+                <div className="overview-load-row">
+                  <span className="overview-load-label">Load</span>
+                  <StatusBadge status={telemetry.loadMode || 'IDLE'} />
+                </div>
+              </div>
 
-            <div className="connection-status">
-              Telemetry: {lastTelemetryUpdate === null
-                ? 'No data'
-                : telemetryIsStale
-                  ? 'Stale'
-                  : 'Live'}
-            </div>
+              <div className="overview-status-right">
+                <div className="overview-status-details">
 
-            <div className="servo-status">
-              Servo drives: {telemetry.servoState}
+                  <div className="overview-connection-row">
+                    <span>Backend connection:</span>
+                    <strong>{apiConnectionStatus}</strong>
+                  </div>
+
+                  <div className="overview-connection-row">
+                    <span>Telemetry:</span>
+                    <strong>
+                      {lastTelemetryUpdate === null
+                        ? 'NO DATA'
+                        : telemetryIsStale
+                          ? 'STALE'
+                          : 'LIVE'}
+                    </strong>
+                  </div>
+
+                  <div className="overview-connection-row">
+                    <span>Servo drives:</span>
+                    <strong>{telemetry.servoState}</strong>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="robot-controls">
-              <button
-                onClick={startRobot}
-                disabled={
-                  apiConnectionStatus !== 'CONNECTED' ||
-                  telemetryIsStale ||
-                  lastTelemetryUpdate === null ||
-                  telemetry.servoState !== 'ON'
-                }              >
-                Start Robot
-              </button>
 
-              <button
-                onClick={stopRobot}
-                disabled={apiConnectionStatus !== 'CONNECTED'}
-              >
-                Stop Robot
-              </button>
+              <div className="control-group">
+                <h3>Robot operation</h3>
+                <div className="control-group-buttons">
+                  <button
+                    className="control-button control-button--start"
+                    onClick={startRobot}
+                    disabled={telemetry.servoState === 'OFF'}
+                  >
+                    <Play size={20} strokeWidth={2.2} aria-hidden="true" />
+                    Start Robot
+                  </button>
 
-              <button
-                onClick={enableServo}
-                disabled={apiConnectionStatus !== 'CONNECTED'}
-              >
-                Servo ON
-              </button>
+                  <button
+                    className="control-button control-button--stop"
+                    onClick={stopRobot}
+                  >
+                    <Square size={20} strokeWidth={2.2} aria-hidden="true" />
+                    Stop Robot
+                  </button>
+                </div>
+              </div>
 
-              <button
-                onClick={disableServo}
-                disabled={apiConnectionStatus !== 'CONNECTED'}
-              >
-                Servo OFF
-              </button>
+              <div className="control-group">
+                <h3>Servo drives</h3>
+                <div className="control-group-buttons">
+                  <button
+                    className="control-button control-button--servo"
+                    onClick={enableServo}
+                  >
+                    <Power size={20} strokeWidth={2.2} aria-hidden="true" />
+                    Servo ON
+                  </button>
+
+                  <button
+                    className="control-button control-button--servo"
+                    onClick={disableServo}
+                  >
+                    <PowerOff size={20} strokeWidth={2.2} aria-hidden="true" />
+                    Servo OFF
+                  </button>
+                </div>
+              </div>
+
             </div>
+
+            <h2 className="metrics-section-title">Robot-level metrics</h2>
 
             <div className="overview-gauge-grid">
               <GaugeCard
                 title="Temperature"
-                description="Motor temperature"
                 value={lastTelemetryUpdate === null ? null : telemetry.temperature}
                 unit="°C"
                 max={100}
@@ -723,7 +766,6 @@ function App() {
 
               <GaugeCard
                 title="Robot Power"
-                description="Simulated robot electrical power"
                 value={lastTelemetryUpdate === null ? null : telemetry.robotPowerW}
                 unit="W"
                 max={robotPowerGaugeMaxW}
@@ -734,7 +776,6 @@ function App() {
 
               <GaugeCard
                 title="Vibration"
-                description="Motor vibration"
                 value={lastTelemetryUpdate === null ? null : telemetry.vibration}
                 unit="mm/s"
                 max={4}
@@ -744,27 +785,36 @@ function App() {
               />
             </div>
 
-            <div className="joint-gauge-selector">
-              <label htmlFor="joint-gauge-select">Joint for lower gauges</label>
+            <h2 className="metrics-section-title">Joint-level metrics</h2>
 
-              <select
-                id="joint-gauge-select"
-                value={selectedJointIndex}
-                onChange={(event) => setSelectedJointIndex(Number(event.target.value))}
-              >
-                {[1, 2, 3, 4, 5, 6].map((jointNumber, index) => (
-                  <option key={jointNumber} value={index}>
-                    Joint {jointNumber}
-                  </option>
-                ))}
-              </select>
+            <div className="joint-gauge-header">
+              <div className="joint-gauge-selector">
+                <label htmlFor="joint-gauge-select">Selected joint</label>
+
+                <select
+                  id="joint-gauge-select"
+                  value={selectedJointIndex}
+                  onChange={(event) => setSelectedJointIndex(Number(event.target.value))}
+                >
+                  {[
+                    'Base',
+                    'Shoulder',
+                    'Elbow',
+                    'Wrist 1',
+                    'Wrist 2',
+                    'Wrist 3',
+                  ].map((jointName, index) => (
+                    <option key={jointName} value={index}>
+                      Joint {index + 1} – {jointName}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="overview-gauge-grid">
               <GaugeCard
-                title={`Joint ${selectedJointIndex + 1}`}
-                metricLabel="Temperature"
-                description="Selected joint motor temperature"
+                title="Temperature"
                 value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.temperature}
                 unit="°C"
                 max={100}
@@ -774,9 +824,7 @@ function App() {
               />
 
               <GaugeCard
-                title={`Joint ${selectedJointIndex + 1}`}
-                metricLabel="Current"
-                description="Selected joint motor current"
+                title="Current"
                 value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.current}
                 unit="A"
                 max={2}
@@ -786,9 +834,7 @@ function App() {
               />
 
               <GaugeCard
-                title={`Joint ${selectedJointIndex + 1}`}
-                metricLabel="Torque"
-                description="Selected joint torque"
+                title="Torque"
                 value={lastTelemetryUpdate === null || !selectedJoint ? null : Math.abs(selectedJoint.torque)}
                 unit="Nm"
                 max={jointTorqueGaugeMaxNm}
@@ -798,8 +844,11 @@ function App() {
               />
             </div>
 
-            <div className="telemetry-card diagnostics-card">
-              <p>Diagnostics</p>
+            <h2 className="metrics-section-title diagnostics-section-title">
+              Diagnostics
+            </h2>
+
+            <div className="diagnostics-card">
               <h3>
                 <span className={`diagnostic-badge ${diagnostics.status.toLowerCase()}`}>
                   {diagnostics.status}
@@ -817,34 +866,40 @@ function App() {
                   </ul>
                 </>
               )}
+
+
+              <div className="simulation-controls">
+                <button
+                  className="simulation-button simulation-button--warning"
+                  onClick={() =>
+                    setTelemetry((current) => ({
+                      ...current,
+                      temperature: 52.0,
+                      robotPowerW: 450,
+                      vibration: 0.22,
+                    }))
+                  }
+                >
+                  <TriangleAlert size={18} strokeWidth={2.2} aria-hidden="true" />
+                  Simulate warning
+                </button>
+
+                <button
+                  className="simulation-button simulation-button--critical"
+                  onClick={() =>
+                    setTelemetry((current) => ({
+                      ...current,
+                      temperature: 58.0,
+                      robotPowerW: 560,
+                      vibration: 0.38,
+                    }))
+                  }
+                >
+                  <CircleAlert size={18} strokeWidth={2.2} aria-hidden="true" />
+                  Simulate critical
+                </button>
+              </div>
             </div>
-
-            <button
-              onClick={() =>
-                setTelemetry((current) => ({
-                  ...current,
-                  temperature: 52.0,
-                  robotPowerW: 450,
-                  vibration: 0.22,
-                }))
-              }
-            >
-              Simulate warning
-            </button>
-
-
-            <button
-              onClick={() =>
-                setTelemetry((current) => ({
-                  ...current,
-                  temperature: 58.0,
-                  robotPowerW: 560,
-                  vibration: 0.38,
-                }))
-              }
-            >
-              Simulate critical
-            </button>
           </section>
         )}
 

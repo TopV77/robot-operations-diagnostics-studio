@@ -1,9 +1,8 @@
+
 import { useId } from 'react'
 
 interface GaugeCardProps {
     title: string
-    description: string
-    metricLabel?: string
     value: number | null
     unit: string
     max: number
@@ -14,8 +13,6 @@ interface GaugeCardProps {
 
 export default function GaugeCard({
     title,
-    description,
-    metricLabel,
     value,
     unit,
     max,
@@ -23,7 +20,7 @@ export default function GaugeCard({
     warningAt,
     criticalAt,
 }: GaugeCardProps) {
-    const status = value === null
+    const status = value === null || !Number.isFinite(value)
         ? 'unavailable'
         : value >= criticalAt
             ? 'critical'
@@ -37,44 +34,28 @@ export default function GaugeCard({
         ? Math.max(0, Math.min(value, max))
         : 0
 
-    const progress = value !== null && max > 0
+    const progress = max > 0 && status !== 'unavailable'
         ? (safeValue / max) * 100
         : 0
 
     const markerRotation = progress * 1.8
-
     const gradientId = `gauge-gradient-${useId().replace(/:/g, '')}`
 
     return (
         <article className={`metric-gauge-card metric-gauge-card--${status}`}>
-            <div
-                className={`metric-card-heading${metricLabel ? ' metric-card-heading--joint' : ''
-                    }`}
-            >
+            <div className="metric-card-heading">
                 <h3>{title}</h3>
-
-                {!metricLabel && (
-                    <span className={`metric-${status}`}>{statusLabel}</span>
-                )}
+                <span className={`metric-${status}`}>{statusLabel}</span>
             </div>
-
-            {metricLabel && (
-                <div className="metric-gauge-subheading">
-                    <span>{metricLabel}</span>
-                    <span className={`metric-${status}`}>{statusLabel}</span>
-                </div>
-            )}
-
-            <p className="metric-gauge-description">{description}</p>
 
             <svg
                 className="metric-gauge"
                 viewBox="0 0 200 160"
                 role="img"
                 aria-label={
-                    value === null
+                    status === 'unavailable'
                         ? `${title}: data unavailable`
-                        : `${title}: ${value === null ? '—' : value.toFixed(decimals)} ${unit}, scale from 0 to ${max} ${unit}`
+                        : `${title}: ${value!.toFixed(decimals)} ${unit}, scale from 0 to ${max} ${unit}`
                 }
             >
                 <defs>
@@ -125,7 +106,7 @@ export default function GaugeCard({
                     y="100"
                     textAnchor="middle"
                 >
-                    {value === null ? '—' : value.toFixed(decimals)}
+                    {status === 'unavailable' ? '—' : value!.toFixed(decimals)}
                 </text>
 
                 <text
@@ -137,21 +118,11 @@ export default function GaugeCard({
                     {unit}
                 </text>
 
-                <text
-                    className="metric-gauge-limit"
-                    x="20"
-                    y="151"
-                    textAnchor="start"
-                >
+                <text className="metric-gauge-limit" x="20" y="151" textAnchor="start">
                     0
                 </text>
 
-                <text
-                    className="metric-gauge-limit"
-                    x="180"
-                    y="151"
-                    textAnchor="end"
-                >
+                <text className="metric-gauge-limit" x="180" y="151" textAnchor="end">
                     {max}
                 </text>
             </svg>
