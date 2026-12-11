@@ -6,7 +6,7 @@ import GaugeCard from './components/GaugeCard'
 import StatusBadge from './components/StatusBadge'
 import DiagnosticChart from "./components/DiagnosticChart"
 import JointDiagnosticChart from "./components/JointDiagnosticChart"
-import IndicatorBubble from "./components/IndicatorBubble"
+import IndicatorBubble from './components/IndicatorBubble'
 import LoadStrip from './components/LoadStrip'
 import type { JointTelemetry } from "./types/telemetry";
 import JointTelemetryTile from "./components/JointTelemetryTile";
@@ -31,6 +31,9 @@ interface TelemetryHistoryEntry {
   joints: JointTelemetry[]
 }
 
+interface IncomingJointTelemetry extends Omit<JointTelemetry, 'torque'> {
+  torqueNm?: number
+}
 
 type JointHistoryMetric = 'temperature' | 'current' | 'torque'
 
@@ -93,7 +96,7 @@ function App() {
 
   const [lastTelemetryUpdate, setLastTelemetryUpdate] = useState<Date | null>(null)
 
-  const [telemetryIsStale, setTelemetryIsStale] = useState(false)
+  const [telemetryIsStale, setTelemetryIsStale] = useState(true)
 
   const [telemetryHistory, setTelemetryHistory] = useState<TelemetryHistoryEntry[]>([])
 
@@ -122,9 +125,7 @@ function App() {
     ? new Date(telemetryHistory[telemetryHistory.length - 1].timestamp).getTime()
     : 0
 
-  const telemetryRangeEnd = telemetryHistory.length > 0
-    ? chartWindowEnd
-    : Date.now()
+  const telemetryRangeEnd = chartWindowEnd
 
   const telemetryRangeStart =
     telemetryRangeEnd - telemetryRangeMinutes * 60 * 1000
@@ -380,7 +381,7 @@ function App() {
           const data = message.data
 
           const joints: JointTelemetry[] = Array.isArray(data.joints)
-            ? data.joints.map((joint: any) => ({
+            ? data.joints.map((joint: IncomingJointTelemetry) => ({
               ...joint,
               torque: Number(joint.torqueNm ?? 0),
             }))
@@ -399,6 +400,8 @@ function App() {
           const now = new Date(data.receivedAt || Date.now())
 
           setLastTelemetryUpdate(now)
+
+          setTelemetryIsStale(false)
 
           setTelemetryHistory((history) => [
             ...history.filter(
@@ -495,12 +498,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (lastTelemetryUpdate === null) {
-      setTelemetryIsStale(true)
-      return
-    }
-
-    setTelemetryIsStale(false)
+    if (lastTelemetryUpdate === null) return
 
     const timer = setTimeout(() => {
       setTelemetryIsStale(true)
