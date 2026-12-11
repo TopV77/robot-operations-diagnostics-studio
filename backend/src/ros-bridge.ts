@@ -60,9 +60,34 @@ export type RobotEvent =
 const ROSBRIDGE_URL =
     process.env.ROSBRIDGE_URL || "ws://192.168.64.2:9090";
 
+const RECONNECT_DELAY_MS = 3000;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnecting = false;
+
 export const robotEvents = new EventEmitter();
 
 let rosConnected = false;
+
+function scheduleReconnect(): void {
+    if (reconnecting || reconnectTimer) {
+        return;
+    }
+
+    reconnecting = true;
+
+    reconnectTimer = setTimeout(async () => {
+        reconnectTimer = null;
+
+        try {
+            console.log("Attempting ROS 2 reconnection...");
+            await ros.connect(ROSBRIDGE_URL);
+        } catch (error) {
+            console.error("ROS reconnection attempt failed:", error);
+        } finally {
+            reconnecting = false;
+        }
+    }, RECONNECT_DELAY_MS);
+}
 
 let latestTelemetry: RobotTelemetry | null = null;
 let latestDiagnostics: RobotDiagnostics | null = null;
@@ -73,6 +98,13 @@ export const ros = new Ros({
 
 ros.on("connection", () => {
     rosConnected = true;
+    reconnecting = false;
+
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
+
     console.log("Connected to ROS 2:", ROSBRIDGE_URL);
 });
 
@@ -82,7 +114,13 @@ ros.on("error", (error: unknown) => {
 
 ros.on("close", () => {
     rosConnected = false;
+
+    // Do not expose old data as current after disconnection.
+    latestTelemetry = null;
+    latestDiagnostics = null;
+
     console.log("ROS connection closed");
+    scheduleReconnect();
 });
 
 const telemetryTopic = new Topic({
