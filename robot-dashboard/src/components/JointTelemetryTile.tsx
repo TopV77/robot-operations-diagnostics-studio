@@ -1,3 +1,11 @@
+
+import {
+    Thermometer,
+    Zap,
+    Settings2,
+    Activity,
+} from "lucide-react";
+import StatusBadge from "./StatusBadge";
 import type { JointTelemetry } from "../types/telemetry";
 
 type JointTelemetryTileProps = {
@@ -9,7 +17,7 @@ export default function JointTelemetryTile({
 }: JointTelemetryTileProps) {
     const jointHealthState = String(joint.health_state ?? "NORMAL").toUpperCase();
     const isCritical = jointHealthState === "CRITICAL";
-    const isWarning = isCritical || jointHealthState === "WARNING";
+    const isWarning = jointHealthState === "WARNING" || isCritical;
     const healthMetric = String(joint.health_metric ?? "");
 
     const jointMetrics = [
@@ -18,24 +26,28 @@ export default function JointTelemetryTile({
             label: "Temperature",
             value: joint.temperature,
             unit: "°C",
+            Icon: Thermometer,
         },
         {
             key: "current",
             label: "Current",
             value: joint.current,
             unit: "A",
+            Icon: Zap,
         },
         {
             key: "torque",
             label: "Torque",
             value: joint.torque,
             unit: "Nm",
+            Icon: Settings2,
         },
         {
             key: "vibration",
             label: "Vibration",
             value: joint.vibration,
             unit: "mm/s",
+            Icon: Activity,
         },
     ].map((metric) => ({
         ...metric,
@@ -52,17 +64,7 @@ export default function JointTelemetryTile({
         >
             <div className="telemetry-joint-tile__heading">
                 <h4>{joint.name}</h4>
-                <span
-                    className={
-                        isCritical
-                            ? "is-critical"
-                            : isWarning
-                                ? "is-warning"
-                                : "is-normal"
-                    }
-                >
-                    {isCritical ? "CRITICAL" : isWarning ? "WARNING" : "NORMAL"}
-                </span>
+                <StatusBadge status={jointHealthState} />
             </div>
 
             <div className="telemetry-joint-tile__metrics">
@@ -70,6 +72,8 @@ export default function JointTelemetryTile({
                     const hasValue =
                         typeof metric.value === "number" &&
                         Number.isFinite(metric.value);
+
+                    const Icon = metric.Icon;
 
                     return (
                         <div
@@ -81,9 +85,10 @@ export default function JointTelemetryTile({
                                 }`}
                             key={metric.key}
                         >
-                            <span className="telemetry-joint-metric__label">
-                                {metric.label}
-                            </span>
+                            <div className="telemetry-joint-metric__label">
+                                <Icon size={15} strokeWidth={1.8} />
+                                <span>{metric.label}</span>
+                            </div>
 
                             <strong className="telemetry-joint-metric__value">
                                 {hasValue ? metric.value.toFixed(2) : "—"}

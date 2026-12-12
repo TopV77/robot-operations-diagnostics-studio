@@ -592,6 +592,39 @@ function App() {
 
   const selectedJoint = telemetry.joints[selectedJointIndex]
 
+
+  const jointCount = telemetry.joints.length;
+
+  const criticalJointCount = telemetry.joints.filter(
+    (joint) => String(joint.health_state ?? "NORMAL").toUpperCase() === "CRITICAL"
+  ).length;
+
+  const warningJointCount = telemetry.joints.filter(
+    (joint) => String(joint.health_state ?? "NORMAL").toUpperCase() === "WARNING"
+  ).length;
+
+  const jointStatus = lastTelemetryUpdate === null || jointCount === 0
+    ? "unavailable"
+    : criticalJointCount > 0
+      ? "critical"
+      : warningJointCount > 0
+        ? "warning"
+        : "normal";
+
+  const affectedJointCount =
+    jointStatus === "critical"
+      ? criticalJointCount
+      : jointStatus === "warning"
+        ? warningJointCount
+        : jointCount;
+
+  const jointStatusLabel =
+    jointStatus === "unavailable"
+      ? "TELEMETRY UNAVAILABLE"
+      : jointStatus === "normal"
+        ? `${jointCount}/${jointCount} JOINTS NORMAL`
+        : `${affectedJointCount}/${jointCount} JOINT${affectedJointCount === 1 ? "" : "S"} ${jointStatus.toUpperCase()}`;
+
   return (
     <div className="dashboard">
 
@@ -907,20 +940,35 @@ function App() {
           <section className="page-panel">
             <h2>Diagnostics</h2>
 
-            <div className="load-legend" aria-label="Load mode legend">
-              <strong>Load:</strong>
-              <span className="load-legend-item">
-                <span className="load-legend-swatch load-idle" />
-                Idle
-              </span>
-              <span className="load-legend-item">
-                <span className="load-legend-swatch load-normal" />
-                Normal
-              </span>
-              <span className="load-legend-item">
-                <span className="load-legend-swatch load-heavy" />
-                Heavy
-              </span>
+            <div className="telemetry-page-status">
+              <div className="load-legend" aria-label="Load mode legend">
+                <strong>Load:</strong>
+                <span className="load-legend-item">
+                  <span className="load-legend-swatch load-idle" />
+                  Idle
+                </span>
+                <span className="load-legend-item">
+                  <span className="load-legend-swatch load-normal" />
+                  Normal
+                </span>
+                <span className="load-legend-item">
+                  <span className="load-legend-swatch load-heavy" />
+                  Heavy
+                </span>
+              </div>
+              <div className="telemetry-range-control" role="group" aria-label="Telemetry time range">
+                {[1, 5, 20].map((minutes) => (
+                  <button
+                    type="button"
+                    key={minutes}
+                    aria-pressed={telemetryRangeMinutes === minutes}
+                    className={telemetryRangeMinutes === minutes ? 'active' : ''}
+                    onClick={() => setTelemetryRangeMinutes(minutes)}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
             </div>
 
             <section>
@@ -1167,44 +1215,29 @@ function App() {
             aria-labelledby="telemetry-page-title">
             <h2 id="telemetry-page-title">Telemetry</h2>
 
-            <div className="telemetry-page-status">
-              <div>
-                <span
-                  className={`telemetry-live-dot ${lastTelemetryUpdate && !telemetryIsStale
-                    ? 'is-live'
-                    : 'is-stale'
-                    }`}
-                  aria-hidden="true"
-                />
-                <strong>
-                  {lastTelemetryUpdate === null
-                    ? 'WAITING'
-                    : telemetryIsStale
-                      ? 'STALE'
-                      : 'LIVE'}
-                </strong>
-                <span className="telemetry-last-update">
-                  {lastTelemetryUpdate
-                    ? `Last update ${lastTelemetryUpdate.toLocaleTimeString()}`
-                    : 'Waiting for telemetry from ROS'}
-                </span>
-              </div>
-
-              <div className="telemetry-range-control" role="group" aria-label="Telemetry time range">
-                {[1, 5, 20].map((minutes) => (
-                  <button
-                    type="button"
-                    key={minutes}
-                    aria-pressed={telemetryRangeMinutes === minutes}
-                    className={telemetryRangeMinutes === minutes ? 'active' : ''}
-                    onClick={() => setTelemetryRangeMinutes(minutes)}
-                  >
-                    {minutes} min
-                  </button>
-                ))}
-              </div>
+            <div className="telemetry-page-status telemetry-page-status--left">
+              <span
+                className={`telemetry-live-dot ${lastTelemetryUpdate && !telemetryIsStale
+                  ? 'is-live'
+                  : 'is-stale'
+                  }`}
+                aria-hidden="true"
+              />
+              <strong>
+                {lastTelemetryUpdate === null
+                  ? 'WAITING'
+                  : telemetryIsStale
+                    ? 'STALE'
+                    : 'LIVE'}
+              </strong>
+              <span className="telemetry-last-update">
+                {lastTelemetryUpdate
+                  ? `Last update ${lastTelemetryUpdate.toLocaleTimeString()}`
+                  : 'Waiting for telemetry from ROS'}
+              </span>
             </div>
 
+            <h2 className="metrics-section-title">Robot operating metrics</h2>
             <div className="telemetry-overview-grid">
               {telemetryMetrics.map((metric) => {
                 const isWarning = metric.value >= metric.warningAt;
@@ -1233,33 +1266,66 @@ function App() {
             <div className="telemetry-state-grid">
               <article className="telemetry-state-card">
                 <span>Robot state</span>
-                <h3>{telemetry.state}</h3>
+                <strong className={
+                  telemetry.state === "RUNNING"
+                    ? "is-normal"
+                    : telemetry.state === "FAULT" || telemetry.state === "EMERGENCY_STOP"
+                      ? "is-critical"
+                      : "is-warning"
+                }>
+                  {telemetry.state}
+                </strong>
               </article>
 
               <article className="telemetry-state-card">
-                <h3>Servo state</h3>
-                <strong>{telemetry.servoState}</strong>
+                <span>Servo state</span>
+                <strong className={
+                  telemetry.servoState === "ON" ? "is-normal" : "is-warning"
+                }>
+                  {telemetry.servoState}
+                </strong>
               </article>
 
               <article className="telemetry-state-card">
-                <h3>Load mode</h3>
-                <strong>{latestLoadMode}</strong>
+                <span>Load mode</span>
+                <strong className="is-neutral">{latestLoadMode}</strong>
               </article>
             </div>
 
             <section className="telemetry-joints-section">
-              <h3>Joint status</h3>
+              <div className="telemetry-joints-header">
+                <h2 className="metrics-section-title">Joint status</h2>
 
-              <div className="telemetry-joint-grid">
-                {telemetry.joints.map((joint) => (
-                  <JointTelemetryTile key={joint.name} joint={joint} />
-                ))}
+                <StatusBadge
+                  status={jointStatus}
+                  label={jointStatusLabel}
+                />
               </div>
 
+              <div className="telemetry-joint-groups">
+                <div className="telemetry-joint-group">
+                  <h4>Arm <span>Joints 1–3</span></h4>
+
+                  <div className="telemetry-joint-grid">
+                    {telemetry.joints.slice(0, 3).map((joint) => (
+                      <JointTelemetryTile key={joint.name} joint={joint} />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="telemetry-joint-group">
+                  <h4>Wrist <span>Joints 4–6</span></h4>
+
+                  <div className="telemetry-joint-grid">
+                    {telemetry.joints.slice(3, 6).map((joint) => (
+                      <JointTelemetryTile key={joint.name} joint={joint} />
+                    ))}
+                  </div>
+                </div>
+              </div>
             </section>
           </section>
-        )
-        }
+        )}
 
         {
           activePage === 'Settings' && (
