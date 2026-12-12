@@ -375,7 +375,7 @@ function App() {
   useEffect(() => {
     console.log('Robot API effect: SETUP')
     const socket = new WebSocket(
-      'ws://192.168.64.2:3001/api/stream'
+      `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/api/stream`
     )
 
     socket.onopen = () => {
