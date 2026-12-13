@@ -9,6 +9,9 @@ import {
   Square,
   Power,
   PowerOff,
+  Wifi,
+  Database,
+  Settings2,
 } from "lucide-react"
 import GaugeCard from './components/GaugeCard'
 import StatusBadge from './components/StatusBadge'
@@ -17,6 +20,7 @@ import JointDiagnosticChart from "./components/JointDiagnosticChart"
 import IndicatorBubble from './components/IndicatorBubble'
 import LoadStrip from './components/LoadStrip'
 import type { JointTelemetry } from "./types/telemetry";
+import JointSelector from './components/JointSelector'
 import JointTelemetryTile from "./components/JointTelemetryTile";
 import './App.css'
 
@@ -101,6 +105,7 @@ function App() {
     loadMode: "UNKNOWN",
     joints: []
   })
+  const [isStopConfirmationOpen, setIsStopConfirmationOpen] = useState(false)
 
   const [lastTelemetryUpdate, setLastTelemetryUpdate] = useState<Date | null>(null)
 
@@ -689,21 +694,19 @@ function App() {
                     }`}
                 >
                   <span className="robot-status-label">
-                    Robot state:{' '}
-                    {lastTelemetryUpdate === null
-                      ? 'Unknown'
-                      : telemetryIsStale
-                        ? `Last reported: ${telemetry.state}`
-                        : telemetry.state}
+                    Robot state
                   </span>
 
-                  {lastTelemetryUpdate !== null && (
-                    <StatusBadge
-                      status={telemetryIsStale ? 'STALE' : diagnostics.status}
-                    />
-                  )}
+                  <StatusBadge
+                    status={
+                      lastTelemetryUpdate === null
+                        ? 'UNKNOWN'
+                        : telemetryIsStale
+                          ? 'STALE'
+                          : diagnostics.status
+                    }
+                  />
                 </div>
-
                 <div className="overview-load-row">
                   <span className="overview-load-label">Load</span>
                   <StatusBadge status={telemetry.loadMode || 'IDLE'} />
@@ -713,26 +716,32 @@ function App() {
               <div className="overview-status-right">
                 <div className="overview-status-details">
 
-                  <div className="overview-connection-row">
-                    <span>Backend connection:</span>
-                    <strong>{apiConnectionStatus}</strong>
+                  <div className="overview-status-details">
+                    <div className="overview-connection-row">
+                      <Wifi className="overview-connection-icon" size={20} aria-hidden="true" />
+                      <span>Backend:</span>
+                      <strong>{apiConnectionStatus}</strong>
+                    </div>
+
+                    <div className="overview-connection-row">
+                      <Database className="overview-connection-icon" size={20} aria-hidden="true" />
+                      <span>Telemetry:</span>
+                      <strong>
+                        {lastTelemetryUpdate === null
+                          ? 'NO DATA'
+                          : telemetryIsStale
+                            ? 'STALE'
+                            : 'LIVE'}
+                      </strong>
+                    </div>
+
+                    <div className="overview-connection-row">
+                      <Settings2 className="overview-connection-icon" size={20} aria-hidden="true" />
+                      <span>Servo drives:</span>
+                      <strong>{telemetry.servoState}</strong>
+                    </div>
                   </div>
 
-                  <div className="overview-connection-row">
-                    <span>Telemetry:</span>
-                    <strong>
-                      {lastTelemetryUpdate === null
-                        ? 'NO DATA'
-                        : telemetryIsStale
-                          ? 'STALE'
-                          : 'LIVE'}
-                    </strong>
-                  </div>
-
-                  <div className="overview-connection-row">
-                    <span>Servo drives:</span>
-                    <strong>{telemetry.servoState}</strong>
-                  </div>
                 </div>
               </div>
             </div>
@@ -753,8 +762,7 @@ function App() {
 
                   <button
                     className="control-button control-button--stop"
-                    onClick={stopRobot}
-                  >
+                    onClick={() => setIsStopConfirmationOpen(true)}                  >
                     <Square size={20} strokeWidth={2.2} aria-hidden="true" />
                     Stop Robot
                   </button>
@@ -821,28 +829,10 @@ function App() {
             <h2 className="metrics-section-title">Joint-level metrics</h2>
 
             <div className="joint-gauge-header">
-              <div className="joint-gauge-selector">
-                <label htmlFor="joint-gauge-select">Selected joint</label>
-
-                <select
-                  id="joint-gauge-select"
-                  value={selectedJointIndex}
-                  onChange={(event) => setSelectedJointIndex(Number(event.target.value))}
-                >
-                  {[
-                    'Base',
-                    'Shoulder',
-                    'Elbow',
-                    'Wrist 1',
-                    'Wrist 2',
-                    'Wrist 3',
-                  ].map((jointName, index) => (
-                    <option key={jointName} value={index}>
-                      Joint {index + 1} – {jointName}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <JointSelector
+                selectedJointIndex={selectedJointIndex}
+                onSelectJoint={setSelectedJointIndex}
+              />
             </div>
 
             <div className="overview-gauge-grid">
@@ -1431,6 +1421,63 @@ function App() {
           )
         }
       </main >
+
+
+      {isStopConfirmationOpen && (
+        <div className="confirmation-overlay">
+          <div
+            className="confirmation-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stop-modal-title"
+            aria-describedby="stop-modal-description"
+          >
+            <div className="confirmation-modal__header">
+              <div className="confirmation-modal__title">
+                <TriangleAlert size={40} strokeWidth={2.2} aria-hidden="true" />
+                <h2 id="stop-modal-title">Stop robot?</h2>
+              </div>
+
+              <button
+                type="button"
+                className="confirmation-modal__close"
+                aria-label="Close confirmation"
+                onClick={() => setIsStopConfirmationOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+
+            <p id="stop-modal-description">
+              The robot will stop its motion and go to a safe
+              state. Do you want to continue?
+            </p>
+
+            <div className="confirmation-modal__actions">
+              <button
+                type="button"
+                className="confirmation-modal__cancel"
+                autoFocus
+                onClick={() => setIsStopConfirmationOpen(false)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="confirmation-modal__confirm"
+                onClick={() => {
+                  stopRobot()
+                  setIsStopConfirmationOpen(false)
+                }}
+              >
+                <Square size={22} strokeWidth={2.2} aria-hidden="true" />
+                <span>Stop Robot</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div >
   )
 }
