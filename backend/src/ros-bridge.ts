@@ -1,6 +1,8 @@
+
 // @ts-ignore -- ROSLIB 2.1.0 declaration resolution issue
 import { Ros, Topic } from "roslib";
 import { EventEmitter } from "node:events";
+
 import {
     RobotTelemetrySchema,
     RobotDiagnosticsSchema,
@@ -47,6 +49,22 @@ export interface RobotDiagnostics {
     receivedAt: string;
 }
 
+export interface DemoThresholdStatus {
+    demo_only: boolean;
+    active: boolean;
+    thresholds: {
+        temperature: number;
+        robotPowerW: number;
+        vibration: number;
+    };
+    baseline: {
+        temperature: number;
+        robotPowerW: number;
+        vibration: number;
+    };
+    seconds_remaining: number;
+}
+
 export type RobotEvent =
     | {
         type: "telemetry";
@@ -55,18 +73,71 @@ export type RobotEvent =
     | {
         type: "diagnostics";
         data: RobotDiagnostics;
+    }
+    | {
+        type: "demo_threshold_status";
+        data: DemoThresholdStatus;
     };
 
 const ROSBRIDGE_URL =
     process.env.ROSBRIDGE_URL || "ws://192.168.64.2:9090";
 
 const RECONNECT_DELAY_MS = 3000;
+
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let reconnecting = false;
+let rosConnected = false;
+let demoThresholdStatusSubscribed = false;
 
 export const robotEvents = new EventEmitter();
 
-let rosConnected = false;
+export const ros = new Ros({
+    url: ROSBRIDGE_URL,
+});
+
+let latestTelemetry: RobotTelemetry | null = null;
+let latestDiagnostics: RobotDiagnostics | null = null;
+let latestDemoThresholdStatus: DemoThresholdStatus | null = null;
+
+const telemetryTopic = new Topic({
+    ros,
+    name: "/robot/telemetry",
+    messageType: "std_msgs/msg/String",
+});
+
+const diagnosticsTopic = new Topic({
+    ros,
+    name: "/robot/diagnostics",
+    messageType: "std_msgs/msg/String",
+});
+
+const demoThresholdStatusTopic = new Topic({
+    ros,
+    name: "/robot/demo_threshold_status",
+    messageType: "std_msgs/msg/String",
+});
+
+const demoThresholdCommandTopic = new Topic({
+    ros,
+    name: "/robot/demo_thresholds",
+    messageType: "std_msgs/msg/String",
+});
+
+function handleDemoThresholdStatus(message: { data: string }): void {
+    try {
+        const status = JSON.parse(message.data) as DemoThresholdStatus;
+
+        latestDemoThresholdStatus = status;
+
+        robotEvents.emit("update", {
+            type: "demo_threshold_status",
+            data: status,
+        } satisfies RobotEvent);
+
+    } catch (error) {
+        console.error("Invalid demo threshold status:", error);
+    }
+}
 
 function scheduleReconnect(): void {
     if (reconnecting || reconnectTimer) {
@@ -89,13 +160,6 @@ function scheduleReconnect(): void {
     }, RECONNECT_DELAY_MS);
 }
 
-let latestTelemetry: RobotTelemetry | null = null;
-let latestDiagnostics: RobotDiagnostics | null = null;
-
-export const ros = new Ros({
-    url: ROSBRIDGE_URL,
-});
-
 ros.on("connection", () => {
     rosConnected = true;
     reconnecting = false;
@@ -106,6 +170,15 @@ ros.on("connection", () => {
     }
 
     console.log("Connected to ROS 2:", ROSBRIDGE_URL);
+
+    if (!demoThresholdStatusSubscribed) {
+        demoThresholdStatusTopic.subscribe(handleDemoThresholdStatus);
+        demoThresholdStatusSubscribed = true;
+    }
+
+    demoThresholdCommandTopic.publish({
+        data: JSON.stringify({ action: "status" }),
+    });
 });
 
 ros.on("error", (error: unknown) => {
@@ -115,18 +188,13 @@ ros.on("error", (error: unknown) => {
 ros.on("close", () => {
     rosConnected = false;
 
-    // Do not expose old data as current after disconnection.
     latestTelemetry = null;
     latestDiagnostics = null;
+    latestDemoThresholdStatus = null;
 
     console.log("ROS connection closed");
-    scheduleReconnect();
-});
 
-const telemetryTopic = new Topic({
-    ros,
-    name: "/robot/telemetry",
-    messageType: "std_msgs/msg/String",
+    scheduleReconnect();
 });
 
 telemetryTopic.subscribe((message: { data: string }) => {
@@ -143,9 +211,8 @@ telemetryTopic.subscribe((message: { data: string }) => {
             return;
         }
 
-        const data = result.data;
         const telemetry: RobotTelemetry = {
-            ...data,
+            ...result.data,
             receivedAt: new Date().toISOString(),
         };
 
@@ -155,16 +222,9 @@ telemetryTopic.subscribe((message: { data: string }) => {
             type: "telemetry",
             data: telemetry,
         } satisfies RobotEvent);
-
     } catch (error) {
         console.error("Invalid telemetry message:", error);
     }
-});
-
-const diagnosticsTopic = new Topic({
-    ros,
-    name: "/robot/diagnostics",
-    messageType: "std_msgs/msg/String",
 });
 
 diagnosticsTopic.subscribe((message: { data: string }) => {
@@ -181,22 +241,40 @@ diagnosticsTopic.subscribe((message: { data: string }) => {
             return;
         }
 
-        const data = result.data;
         const diagnostics: RobotDiagnostics = {
-            ...data,
+            ...result.data,
             receivedAt: new Date().toISOString(),
         };
+
         latestDiagnostics = diagnostics;
 
         robotEvents.emit("update", {
             type: "diagnostics",
             data: diagnostics,
         } satisfies RobotEvent);
-
     } catch (error) {
         console.error("Invalid diagnostics message:", error);
     }
 });
+
+export function publishDemoThresholdCommand(
+    command: Record<string, unknown>
+): void {
+    if (!rosConnected) {
+        console.error(
+            "Cannot publish demo threshold command: ROS disconnected"
+        );
+        return;
+    }
+
+    demoThresholdCommandTopic.publish({
+        data: JSON.stringify(command),
+    });
+}
+
+export function getLatestDemoThresholdStatus(): DemoThresholdStatus | null {
+    return latestDemoThresholdStatus;
+}
 
 export function getRosConnectionStatus(): boolean {
     return rosConnected;

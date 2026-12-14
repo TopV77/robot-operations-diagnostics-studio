@@ -90,7 +90,6 @@ export default function JointSelector({
 
     return (
         <div className="joint-gauge-selector" ref={selectorRef}>
-            <span className="joint-selector-label">Selected joint</span>
 
             <div className="joint-selector-control">
                 <button

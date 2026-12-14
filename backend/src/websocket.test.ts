@@ -57,6 +57,8 @@ const robotServer = createRobotServer({
     getRosConnectionStatus: () => true,
     getLatestTelemetry: () => mockTelemetry,
     getLatestDiagnostics: () => mockDiagnostics,
+    getLatestDemoThresholdStatus: () => null,
+    publishDemoThresholdCommand: () => { },
 });
 
 let WS_URL = "";

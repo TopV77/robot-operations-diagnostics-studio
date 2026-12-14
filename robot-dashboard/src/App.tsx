@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { robotEnableService, servoEnableService } from './ros'
-import type { Topic } from 'roslib'
 import {
   CircleAlert,
   TriangleAlert,
@@ -19,9 +18,10 @@ import DiagnosticChart from "./components/DiagnosticChart"
 import JointDiagnosticChart from "./components/JointDiagnosticChart"
 import IndicatorBubble from './components/IndicatorBubble'
 import LoadStrip from './components/LoadStrip'
-import type { JointTelemetry } from "./types/telemetry";
+import type { JointTelemetry } from "./types/telemetry"
 import JointSelector from './components/JointSelector'
-import JointTelemetryTile from "./components/JointTelemetryTile";
+import JointTelemetryTile from "./components/JointTelemetryTile"
+import MetricSelector from './components/MetricSelector'
 import './App.css'
 
 interface Telemetry {
@@ -84,8 +84,16 @@ interface AlertThresholds {
 interface DemoThresholdStatus {
   demo_only: boolean
   active: boolean
-  thresholds: AlertThresholds
-  baseline: AlertThresholds
+  thresholds: {
+    temperature: number
+    robotPowerW: number
+    vibration: number
+  }
+  baseline: {
+    temperature: number
+    robotPowerW: number
+    vibration: number
+  }
   seconds_remaining: number
 }
 
@@ -121,9 +129,9 @@ function App() {
     status: 'WAITING',
     faults: [],
   })
-  const [demoThresholdStatus] = useState<DemoThresholdStatus | null>(null)
+  const [demoThresholdStatus, setDemoThresholdStatus] =
+    useState<DemoThresholdStatus | null>(null)
   const [demoSecondsRemaining, setDemoSecondsRemaining] = useState(0)
-  const demoThresholdCommandTopic = useRef<Topic | null>(null)
 
   const [selectedJointIndex, setSelectedJointIndex] = useState(0)
   const [isJointHistorySplit, setIsJointHistorySplit] = useState(false)
@@ -278,29 +286,45 @@ function App() {
     }
   }
 
-  const renderJointHistoryControls = (selection: JointHistorySelection, updateSelection: (selection: JointHistorySelection) => void) => (
+  const renderJointHistoryControls = (
+    selection: JointHistorySelection,
+    updateSelection: (selection: JointHistorySelection) => void,
+    showLayoutToggle = false
+  ) => (
     <div className="joint-history-chart__controls">
-      <label>
-        <span className="sr-only">Joint</span>
-        <select aria-label="Choose joint for history chart" value={selection.jointIndex}
-          onChange={(event) => updateSelection({ ...selection, jointIndex: Number(event.target.value) })}>
-          {Array.from({ length: 6 }, (_, index) => <option key={index} value={index}>{telemetry.joints[index]?.name ?? ('Joint ' + (index + 1))}</option>)}
-        </select>
-      </label>
-      <label>
-        <span className="sr-only">Value</span>
-        <select aria-label="Choose value for history chart" value={selection.metric}
-          onChange={(event) => updateSelection({ ...selection, metric: event.target.value as JointHistoryMetric })}>
-          {jointHistoryMetricOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      </label>
+      <div className="joint-history-chart__fields-row">
+        <div className="joint-history-chart__control">
+          <span>Joint</span>
+          <JointSelector
+            selectedJointIndex={selection.jointIndex}
+            onSelectJoint={(jointIndex) =>
+              updateSelection({ ...selection, jointIndex })
+            }
+          />
+        </div>
+
+        <div className="joint-history-chart__control">
+          <span>Value</span>
+          <MetricSelector
+            value={selection.metric}
+            onChange={(metric) =>
+              updateSelection({
+                ...selection,
+                metric: metric as JointHistoryMetric,
+              })
+            }
+            options={jointHistoryMetricOptions}
+          />
+        </div>
+      </div>
     </div>
-  )
+  );
 
   const renderJointHistoryChart = (
     selection: JointHistorySelection,
     updateSelection: (selection: JointHistorySelection) => void,
-    compact = false
+    compact = false,
+    showLayoutToggle = false
   ) => {
     const metric = getJointHistoryMetric(
       selection.metric,
@@ -344,11 +368,14 @@ function App() {
           onResize={setJointHistoryChartWidth}
           controls={
             compact
-              ? renderJointHistoryControls(selection, updateSelection)
+              ? renderJointHistoryControls(
+                selection,
+                updateSelection,
+                showLayoutToggle
+              )
               : undefined
           }
-          loadStrip={<LoadStrip chartData={chartData} />}
-        />
+          loadStrip={<LoadStrip chartData={chartData} yAxisWidth={53} />} />
       </div>
     );
   };
@@ -362,11 +389,29 @@ function App() {
       ? diagnosticHistory
       : diagnosticHistory.slice(-faultLimit)
 
-  const sendDemoThresholdCommand = (command: Record<string, unknown>) => {
-    demoThresholdCommandTopic.current?.publish({
-      data: JSON.stringify(command),
-    })
-  }
+
+  const sendDemoThresholdCommand = async (
+    command: Record<string, unknown>
+  ) => {
+    try {
+      const response = await fetch("/api/demo-thresholds", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(command),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `HTTP ${response.status}`);
+      }
+
+    } catch (error) {
+      console.error("Failed to send demo threshold command:", error);
+    }
+  };
 
   useEffect(() => {
     if (!demoThresholdStatus?.active) return
@@ -482,6 +527,21 @@ function App() {
             }
           })
         }
+        if (message.type === "demo_threshold_status") {
+          const status = message.data as DemoThresholdStatus;
+
+          setDemoThresholdStatus(status);
+          setDemoSecondsRemaining(status.seconds_remaining);
+
+          if (!status.active) {
+            setAlertThresholds({
+              temperature: status.baseline.temperature,
+              robotPowerW: status.baseline.robotPowerW,
+              vibration: status.baseline.vibration,
+            });
+          }
+        }
+
       } catch (error) {
         console.error('Invalid API message:', error)
       }
@@ -961,6 +1021,10 @@ function App() {
               </div>
             </div>
 
+            <h2 className="metrics-section-title diagnostics-metrics-title">
+              Robot status metrics
+            </h2>
+
             <section>
               <h3>Temperature</h3>
 
@@ -991,7 +1055,7 @@ function App() {
                     />
                   )}
                 />
-                <LoadStrip chartData={chartData} />
+                <LoadStrip chartData={chartData} yAxisWidth={52} />
 
               </div>
             </section>
@@ -1028,7 +1092,7 @@ function App() {
                       />
                     )}
                   />
-                  <LoadStrip chartData={chartData} />
+                  <LoadStrip chartData={chartData} yAxisWidth={52} />
 
                 </div>
               </section>
@@ -1044,7 +1108,7 @@ function App() {
                     color="#6a994e"
                     gradientId="vibrationFill"
                     height={180}
-                    yAxisWidth={61}
+                    yAxisWidth={60}
                     yDomain={[0, 5]}
                     yTicks={[0, 1, 3, 5]}
                     yTickFormatter={(value) => `${value} mm/s`}
@@ -1063,36 +1127,80 @@ function App() {
                       />
                     )}
                   />
-                  <LoadStrip chartData={chartData} />
+                  <LoadStrip chartData={chartData} yAxisWidth={52} />
 
                 </div>
               </section>
             </div>
 
             <section className="joint-history-panel" aria-labelledby="joint-history-title">
-              <div className={
-                "joint-history-panel__toolbar" +
-                (isJointHistorySplit ? " joint-history-panel__toolbar--split" : "")
-              }>
-                <button className="joint-history-panel__layout-toggle" type="button"
-                  aria-label={isJointHistorySplit ? 'Show one joint history chart' : 'Split into two joint history charts'}
-                  aria-pressed={isJointHistorySplit} onClick={() => setIsJointHistorySplit((current) => !current)}
-                  title={isJointHistorySplit ? 'Show one chart' : 'Split into two charts'}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    {isJointHistorySplit ? <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 5v14" /></> : <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M12 5v14" /></>}
-                  </svg>
-                </button>
-                <h2 id="joint-history-title">Joint history</h2>
-                {!isJointHistorySplit && renderJointHistoryControls(primaryJointHistory, setPrimaryJointHistory)}
+              <div className="joint-history-panel__header">
+                <h2 id="joint-history-title">Joint status</h2>
+
+                <div
+                  className={`joint-history-panel__toolbar ${isJointHistorySplit
+                    ? 'joint-history-panel__toolbar--split'
+                    : 'joint-history-panel__toolbar--single'
+                    }`}
+                >
+                  <button
+                    className="joint-history-panel__layout-toggle"
+                    type="button"
+                    aria-label={
+                      isJointHistorySplit
+                        ? 'Show one joint history chart'
+                        : 'Split into two joint history charts'
+                    }
+                    aria-pressed={isJointHistorySplit}
+                    onClick={() => setIsJointHistorySplit((current) => !current)}
+                    title={isJointHistorySplit ? 'Show one chart' : 'Split into two charts'}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      {isJointHistorySplit ? (
+                        <>
+                          <rect x="4" y="5" width="16" height="14" rx="2" />
+                          <path d="M8 5v14" />
+                        </>
+                      ) : (
+                        <>
+                          <rect x="3" y="5" width="18" height="14" rx="2" />
+                          <path d="M12 5v14" />
+                        </>
+                      )}
+                    </svg>
+                  </button>
+
+                  {!isJointHistorySplit && (
+                    <div className="joint-history-panel__toolbar-controls">
+                      {renderJointHistoryControls(
+                        primaryJointHistory,
+                        setPrimaryJointHistory
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
+
               {isJointHistorySplit ? (
                 <div className="joint-history-panel__split-grid">
-                  {renderJointHistoryChart(primaryJointHistory, setPrimaryJointHistory, true)}
-                  {renderJointHistoryChart(secondaryJointHistory, setSecondaryJointHistory, true)}
+                  {renderJointHistoryChart(
+                    primaryJointHistory,
+                    setPrimaryJointHistory,
+                    true
+                  )}
+
+                  {renderJointHistoryChart(
+                    secondaryJointHistory,
+                    setSecondaryJointHistory,
+                    true
+                  )}
                 </div>
               ) : (
                 <div className="joint-history-panel__single-chart">
-                  {renderJointHistoryChart(primaryJointHistory, setPrimaryJointHistory)}
+                  {renderJointHistoryChart(
+                    primaryJointHistory,
+                    setPrimaryJointHistory
+                  )}
                 </div>
               )}
             </section>
@@ -1101,24 +1209,25 @@ function App() {
               <div className="fault-history-header">
                 <h2>Fault history</h2>
 
-                <label className="fault-limit-control">
-                  Show
-                  <select
-                    value={faultLimit}
-                    onChange={(event) => {
-                      const value = event.target.value
+                <div className="fault-limit-control">
+                  <span>Show</span>
+                  <MetricSelector
+                    className="metric-selector--compact"
+                    value={String(faultLimit)}
+                    onChange={(value) =>
                       setFaultLimit(
                         value === "all" ? "all" : (Number(value) as 10 | 20 | 50)
                       )
-                    }}
-                  >
-                    <option value="all">All</option>
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={50}>50</option>
-                  </select>
-                  latest faults
-                </label>
+                    }
+                    options={[
+                      { value: "10", label: "10" },
+                      { value: "20", label: "20" },
+                      { value: "50", label: "50" },
+                      { value: "all", label: "All" },
+                    ]}
+                  />
+                  <span>latest faults</span>
+                </div>
               </div>
 
               {visibleFaults.length === 0 ? (
@@ -1395,24 +1504,61 @@ function App() {
               <p className="settings-saved" role="status">
                 Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
               </p>
-              <section className="demo-threshold-controls" aria-labelledby="demo-threshold-title">
+
+
+              <section
+                className="demo-threshold-controls"
+                aria-labelledby="demo-threshold-title"
+              >
                 <div className="demo-threshold-copy">
                   <span className="demo-feature-tag">DEMO FEATURE</span>
-                  <h3 id="demo-threshold-title">Temporary ROS warning thresholds</h3>
-                  <p>These thresholds change warning diagnostics only. They do not change robot motion, controller behavior, or safety limits. ROS restores its baseline automatically after 15 minutes.</p>
+
+                  <h3 id="demo-threshold-title">
+                    Temporary ROS warning thresholds
+                  </h3>
+
+                  <p>
+                    These thresholds change warning diagnostics only. They do not
+                    change robot motion, controller behavior, or safety limits.
+                    ROS restores its baseline automatically after 15 minutes.
+                  </p>
                 </div>
-                <p className="demo-threshold-status" role="status">
+
+                <div className="demo-threshold-status" role="status">
+                  <span className="demo-threshold-status__indicator" />
                   {demoThresholdStatus?.active
-                    ? 'Temporary thresholds active · backend restore in ' + Math.floor(demoSecondsRemaining / 60) + 'm ' + (demoSecondsRemaining % 60) + 's'
+                    ? 'Temporary thresholds active · backend restore in ' +
+                    Math.floor(demoSecondsRemaining / 60) +
+                    'm ' +
+                    (demoSecondsRemaining % 60) +
+                    's'
                     : demoThresholdStatus
                       ? 'Baseline thresholds active in ROS.'
                       : 'Waiting for ROS monitor status.'}
-                </p>
+                </div>
+
                 <div className="demo-threshold-actions">
-                  <button type="button" onClick={() => sendDemoThresholdCommand({ action: 'apply', thresholds: alertThresholds, timeout_seconds: 900 })}>
+                  <button
+                    type="button"
+                    className="control-button control-button--servo"
+                    onClick={() =>
+                      sendDemoThresholdCommand({
+                        action: 'apply',
+                        thresholds: alertThresholds,
+                        timeout_seconds: 900,
+                      })
+                    }
+                  >
                     Apply to ROS for 15 minutes
                   </button>
-                  <button type="button" className="secondary-action" onClick={() => sendDemoThresholdCommand({ action: 'restore' })}>
+
+                  <button
+                    type="button"
+                    className="control-button control-button--servo"
+                    onClick={() =>
+                      sendDemoThresholdCommand({ action: 'restore' })
+                    }
+                  >
                     Restore ROS baseline now
                   </button>
                 </div>

@@ -6,6 +6,8 @@ import {
     getRosConnectionStatus,
     getLatestTelemetry,
     getLatestDiagnostics,
+    getLatestDemoThresholdStatus,
+    publishDemoThresholdCommand,
 } from "./ros-bridge.js";
 
 const { server } = createRobotServer({
@@ -13,6 +15,8 @@ const { server } = createRobotServer({
     getRosConnectionStatus,
     getLatestTelemetry,
     getLatestDiagnostics,
+    getLatestDemoThresholdStatus,
+    publishDemoThresholdCommand,
 });
 
 const PORT = Number(process.env.PORT || 3001);

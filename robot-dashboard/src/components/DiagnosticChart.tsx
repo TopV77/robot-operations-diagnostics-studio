@@ -88,7 +88,7 @@ export default function DiagnosticChart({
             height={height}
             onResize={onResize}
         >
-            <ComposedChart data={data} margin={{ top: 16 }}>
+            <ComposedChart data={data} margin={{ top: 16, right: 0, bottom: 0, left: 0 }}>
                 <CartesianGrid stroke="#465a6d" strokeDasharray="3 3" />
 
                 <XAxis

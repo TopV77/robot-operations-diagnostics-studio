@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import http from "node:http";
@@ -12,6 +11,7 @@ import type {
     RobotTelemetry,
     RobotDiagnostics,
     RobotEvent,
+    DemoThresholdStatus,
 } from "./ros-bridge.js";
 
 export interface RobotServerDependencies {
@@ -19,6 +19,8 @@ export interface RobotServerDependencies {
     getRosConnectionStatus: () => boolean;
     getLatestTelemetry: () => RobotTelemetry | null;
     getLatestDiagnostics: () => RobotDiagnostics | null;
+    getLatestDemoThresholdStatus: () => DemoThresholdStatus | null;
+    publishDemoThresholdCommand: (command: Record<string, unknown>) => void;
 }
 
 export function createRobotServer(
@@ -29,6 +31,8 @@ export function createRobotServer(
         getRosConnectionStatus,
         getLatestTelemetry,
         getLatestDiagnostics,
+        getLatestDemoThresholdStatus,
+        publishDemoThresholdCommand,
     } = dependencies;
 
     const app = express();
@@ -103,6 +107,23 @@ export function createRobotServer(
         res.json(diagnostics);
     });
 
+    app.post("/api/demo-thresholds", (req, res) => {
+        const command = req.body;
+
+        if (!command || !["apply", "restore", "status"].includes(command.action)) {
+            return res.status(400).json({
+                error: "Invalid demo threshold command",
+            });
+        }
+
+        publishDemoThresholdCommand(command);
+
+        res.json({
+            success: true,
+            message: "Command sent to ROS",
+        });
+    });
+
     wss.on("connection", (socket) => {
         console.log("Frontend connected to API stream");
 
@@ -120,6 +141,15 @@ export function createRobotServer(
             socket.send(JSON.stringify({
                 type: "diagnostics",
                 data: diagnostics,
+            }));
+        }
+
+        const demoThresholdStatus = getLatestDemoThresholdStatus();
+
+        if (demoThresholdStatus) {
+            socket.send(JSON.stringify({
+                type: "demo_threshold_status",
+                data: demoThresholdStatus,
             }));
         }
 

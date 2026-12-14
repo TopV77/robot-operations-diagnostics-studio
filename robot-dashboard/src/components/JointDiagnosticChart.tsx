@@ -52,12 +52,9 @@ export default function JointDiagnosticChart({
         .replace(/[^a-zA-Z0-9_-]/g, "-");
 
     return (
-        <article className="joint-history-chart">
-            {compact && controls && (
-                <div className="joint-history-chart__controls">
-                    {controls}
-                </div>
-            )}
+        <article
+            className={`joint-history-chart${compact ? ' joint-history-chart--compact' : ''}`}
+        >          {compact && controls}
             {series.length === 0 ? (
                 <p className="joint-history-chart__empty">
                     Waiting for joint telemetry…
