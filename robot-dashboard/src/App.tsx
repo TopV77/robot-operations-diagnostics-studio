@@ -22,6 +22,7 @@ import type { JointTelemetry } from "./types/telemetry"
 import JointSelector from './components/JointSelector'
 import JointTelemetryTile from "./components/JointTelemetryTile"
 import MetricSelector from './components/MetricSelector'
+import NumberStepper from './components/NumberStepper';
 import './App.css'
 
 interface Telemetry {
@@ -1430,6 +1431,9 @@ function App() {
           activePage === 'Settings' && (
             <section className="page-panel">
               <h2>Settings</h2>
+              <p className="settings-saved" role="status">
+                Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
+              </p>
               <p>Set the warning levels shown in this dashboard.</p>
 
               <div className="settings-list">
@@ -1439,16 +1443,12 @@ function App() {
                     <small>Temperature in degrees Celsius</small>
                   </span>
                   <span className="setting-input">
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
+                    <NumberStepper
+                      label="Temperature warning"
                       value={alertThresholds.temperature}
-                      onChange={(event) =>
-                        setAlertThresholds({
-                          ...alertThresholds,
-                          temperature: Number(event.target.value),
-                        })
+                      step={1}
+                      onChange={(temperature) =>
+                        setAlertThresholds({ ...alertThresholds, temperature })
                       }
                     />
                     °C
@@ -1461,17 +1461,13 @@ function App() {
                     <small>Robot electrical power in watts</small>
                   </span>
                   <span className="setting-input">
-                    <input
-                      type="number"
-                      min="0"
-                      max="1000"
-                      step="1"
+                    <NumberStepper
+                      label="Robot power warning"
                       value={alertThresholds.robotPowerW}
-                      onChange={(event) =>
-                        setAlertThresholds({
-                          ...alertThresholds,
-                          robotPowerW: Number(event.target.value),
-                        })
+                      max={1000}
+                      step={1}
+                      onChange={(robotPowerW) =>
+                        setAlertThresholds({ ...alertThresholds, robotPowerW })
                       }
                     />
                     W
@@ -1484,27 +1480,18 @@ function App() {
                     <small>Vibration level in mm/s</small>
                   </span>
                   <span className="setting-input">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
+                    <NumberStepper
+                      label="Vibration warning"
                       value={alertThresholds.vibration}
-                      onChange={(event) =>
-                        setAlertThresholds({
-                          ...alertThresholds,
-                          vibration: Number(event.target.value),
-                        })
+                      step={0.01}
+                      onChange={(vibration) =>
+                        setAlertThresholds({ ...alertThresholds, vibration })
                       }
                     />
                     mm/s
                   </span>
                 </label>
               </div>
-
-              <p className="settings-saved" role="status">
-                Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
-              </p>
-
 
               <section
                 className="demo-threshold-controls"

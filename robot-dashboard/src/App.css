@@ -888,7 +888,7 @@ header span {
   display: grid;
   gap: 14px;
   max-width: 760px;
-  margin: 28px auto;
+  margin: 18px auto;
 }
 
 .setting-row {
@@ -924,35 +924,90 @@ header span {
 
 .setting-input {
   display: grid;
-  grid-template-columns: 110px 70px;
+  grid-template-columns: 96px 70px;
   align-items: center;
   gap: 12px;
-  width: 192px;
-  flex: 0 0 192px;
+  width: 162px;
+  flex: 0 0 162px;
   white-space: nowrap;
   color: #e8edf2;
   font-size: 16px;
   text-align: left;
 }
 
-.setting-input input {
-  width: 100%;
-  min-width: 0;
-  padding: 10px 12px;
-  color: #e8edf2;
+.setting-input .number-stepper {
+  margin-left:  8px;
+  display: flex;
+  align-items: stretch;
+  width: 90px;
+  height: 36px;
+  overflow: hidden;
   background: #111820;
   border: 1px solid #526271;
   border-radius: 6px;
-  font: inherit;
-  text-align: right;
 }
 
-.setting-input input[type='number']::-webkit-inner-spin-button {
-  margin-left: 14px;
+.number-stepper input {
+  margin-right:  8px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 4px 0 8px;
+  color: #e8edf2;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font: inherit;
+  text-align: right;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.number-stepper input::-webkit-inner-spin-button,
+.number-stepper input::-webkit-outer-spin-button {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.number-stepper__buttons {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 0 0 22px;
+  padding-right: 4px;
+}
+
+.number-stepper__buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 0;
+  color: #56c7b5;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.number-stepper__buttons button:hover {
+  color: #8ce2d2;
+  background: #203b3d;
+}
+
+.number-stepper__buttons svg {
+  width: 10px;
+  height: 7px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .settings-saved {
   margin-top: 20px;
+  margin-bottom: 20px;
   color: #91a0ae;
   text-align: center;
   font-size: 14px;
@@ -2243,7 +2298,7 @@ header span {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 0 14px;
+  margin: 8px 4px;
   font-size: 1.05rem;
 }
 
@@ -2279,7 +2334,7 @@ header span {
 }
 
 /* Tablet: move the sidebar above the page and use two-column card grids. */
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .dashboard {
     flex-direction: column;
   }
@@ -2328,6 +2383,10 @@ header span {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
+
+  .control-group + .control-group {
+    border-left: 0;
+  }
 }
 
 /* Mobile: use one-column page grids and compact spacing. */
@@ -2901,16 +2960,15 @@ header span {
 
 
 /* Temporary ROS warning thresholds */
-
 .demo-threshold-controls {
   width: 100%;
-  margin: 32px 0 12px;
+  max-width: 760px;
+  margin: 32px auto 12px;
   padding: 26px 28px;
-
+  box-sizing: border-box;
   background: #202d39;
   border: 1px solid #354451;
   border-radius: 12px;
-
   text-align: center;
 }
 
@@ -2954,7 +3012,6 @@ header span {
   align-items: center;
   justify-content: center;
   gap: 10px;
-
   margin: 24px 0;
   color: #aab7c4;
   font-size: 15px;
