@@ -78,21 +78,23 @@ export default function JointTelemetryTile({
                     return (
                         <div
                             className={`telemetry-joint-metric ${metric.severity === "critical"
-                                ? "is-critical"
-                                : metric.severity === "warning"
-                                    ? "is-warning"
-                                    : ""
+                                    ? "is-critical"
+                                    : metric.severity === "warning"
+                                        ? "is-warning"
+                                        : ""
                                 }`}
                             key={metric.key}
                         >
                             <div className="telemetry-joint-metric__label">
-                                <Icon size={15} strokeWidth={1.8} />
+                                <Icon size={18} strokeWidth={1.8} />
                                 <span>{metric.label}</span>
                             </div>
 
                             <strong className="telemetry-joint-metric__value">
                                 {hasValue ? metric.value.toFixed(2) : "—"}
-                                {hasValue && <span>{` ${metric.unit}`}</span>}
+                                {hasValue && (
+                                    <span>{` ${metric.unit}`}</span>
+                                )}
                             </strong>
                         </div>
                     );

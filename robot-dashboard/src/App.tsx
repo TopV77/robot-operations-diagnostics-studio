@@ -142,6 +142,32 @@ function App() {
 
   const [activePage, setActivePage] = useState('Overview')
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
+  const navigationRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: PointerEvent) => {
+      if (
+        navigationRef.current &&
+        !navigationRef.current.contains(event.target as Node)
+      ) {
+        setIsMobileNavOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMobileNavOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   const [diagnosticHistory, setDiagnosticHistory] = useState<DiagnosticHistoryEntry[]>([])
 
@@ -690,17 +716,22 @@ function App() {
 
   return (
     <div className="dashboard">
-
       <aside className="sidebar">
-        <div className="sidebar-nav-anchor">
-          <div className="sidebar-header">
+        <div className="sidebar-nav-anchor" ref={navigationRef}>
+          <div
+            className="sidebar-header"
+            onClick={() => setIsMobileNavOpen(false)}
+          >
             <button
               className="sidebar-menu-toggle"
               type="button"
               aria-label={isMobileNavOpen ? "Close navigation" : "Open navigation"}
               aria-expanded={isMobileNavOpen}
               aria-controls="primary-navigation"
-              onClick={() => setIsMobileNavOpen((open) => !open)}
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsMobileNavOpen((open) => !open);
+              }}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 {isMobileNavOpen ? (
@@ -710,6 +741,7 @@ function App() {
                 )}
               </svg>
             </button>
+
             <h2>ROBOTICS</h2>
           </div>
           <nav id="primary-navigation"
@@ -719,8 +751,10 @@ function App() {
               <button
                 key={page}
                 className={activePage === page ? 'active' : ''}
-                onClick={() => setActivePage(page)}
-              >
+                onClick={() => {
+                  setActivePage(page);
+                  setIsMobileNavOpen(false);
+                }}              >
                 {page}
               </button>
             ))}
@@ -1313,41 +1347,45 @@ function App() {
             <h2 id="telemetry-page-title">Telemetry</h2>
 
             <div className="telemetry-page-status telemetry-page-status--left">
-              <span
-                className={`telemetry-live-dot ${lastTelemetryUpdate && !telemetryIsStale
-                  ? 'is-live'
-                  : 'is-stale'
-                  }`}
-                aria-hidden="true"
-              />
-              <strong>
-                {lastTelemetryUpdate === null
-                  ? 'WAITING'
-                  : telemetryIsStale
-                    ? 'STALE'
-                    : 'LIVE'}
-              </strong>
+              <div className="telemetry-page-status__indicator">
+                <span
+                  className={`telemetry-live-dot ${lastTelemetryUpdate && !telemetryIsStale
+                      ? "is-live"
+                      : "is-stale"
+                    }`}
+                  aria-hidden="true"
+                />
+                <strong>
+                  {lastTelemetryUpdate === null
+                    ? "WAITING"
+                    : telemetryIsStale
+                      ? "STALE"
+                      : "LIVE"}
+                </strong>
+              </div>
+
               <span className="telemetry-last-update">
                 {lastTelemetryUpdate
                   ? `Last update ${lastTelemetryUpdate.toLocaleTimeString()}`
-                  : 'Waiting for telemetry from ROS'}
+                  : "Waiting for telemetry from ROS"}
               </span>
             </div>
 
             <h2 className="metrics-section-title">Robot operating metrics</h2>
+
             <div className="telemetry-overview-grid">
               {telemetryMetrics.map((metric) => {
                 const isWarning = metric.value >= metric.warningAt;
 
                 return (
                   <article
-                    className={`telemetry-value-tile ${isWarning ? 'is-warning' : ''}`}
+                    className={`telemetry-value-tile ${isWarning ? "is-warning" : ""}`}
                     key={metric.title}
                   >
                     <div className="telemetry-value-tile__heading">
                       <h3>{metric.title}</h3>
-                      <strong className={isWarning ? 'is-warning' : 'is-normal'}>
-                        {isWarning ? 'WARNING' : 'NORMAL'}
+                      <strong className={isWarning ? "is-warning" : "is-normal"}>
+                        {isWarning ? "WARNING" : "NORMAL"}
                       </strong>
                     </div>
 
@@ -1360,33 +1398,34 @@ function App() {
               })}
             </div>
 
-            <div className="telemetry-state-grid">
-              <article className="telemetry-state-card">
+            <div className="telemetry-state-card telemetry-state-card--mobile">
+              <div className="telemetry-state-row">
                 <span>Robot state</span>
                 <strong className={
                   telemetry.state === "RUNNING"
                     ? "is-normal"
-                    : telemetry.state === "FAULT" || telemetry.state === "EMERGENCY_STOP"
+                    : telemetry.state === "FAULT" ||
+                      telemetry.state === "EMERGENCY_STOP"
                       ? "is-critical"
                       : "is-warning"
                 }>
                   {telemetry.state}
                 </strong>
-              </article>
+              </div>
 
-              <article className="telemetry-state-card">
+              <div className="telemetry-state-row">
                 <span>Servo state</span>
                 <strong className={
                   telemetry.servoState === "ON" ? "is-normal" : "is-warning"
                 }>
                   {telemetry.servoState}
                 </strong>
-              </article>
+              </div>
 
-              <article className="telemetry-state-card">
+              <div className="telemetry-state-row">
                 <span>Load mode</span>
                 <strong className="is-neutral">{latestLoadMode}</strong>
-              </article>
+              </div>
             </div>
 
             <section className="telemetry-joints-section">
@@ -1448,7 +1487,7 @@ function App() {
                         setAlertThresholds({ ...alertThresholds, temperature })
                       }
                     />
-                    °C
+                    <span className="setting-input__unit">°C</span>
                   </span>
                 </label>
 
@@ -1467,7 +1506,7 @@ function App() {
                         setAlertThresholds({ ...alertThresholds, robotPowerW })
                       }
                     />
-                    W
+                    <span className="setting-input__unit">W</span>
                   </span>
                 </label>
 
@@ -1485,7 +1524,7 @@ function App() {
                         setAlertThresholds({ ...alertThresholds, vibration })
                       }
                     />
-                    mm/s
+                    <span className="setting-input__unit">mm/s</span>
                   </span>
                 </label>
               </div>

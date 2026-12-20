@@ -24,6 +24,17 @@ export default function NumberStepper({
 
     return (
         <div className="number-stepper">
+            <span className="number-stepper__mobile-controls">
+                <button
+                    type="button"
+                    aria-label={`Decrease ${label}`}
+                    disabled={value <= min}
+                    onClick={() => updateValue(-1)}
+                >
+                    −
+                </button>
+            </span>
+
             <input
                 type="number"
                 min={min}
@@ -34,26 +45,19 @@ export default function NumberStepper({
                 onChange={(event) => onChange(Number(event.target.value))}
             />
 
-            <span className="number-stepper__buttons">
+            <span className="number-stepper__mobile-controls">
                 <button
                     type="button"
                     aria-label={`Increase ${label}`}
+                    disabled={max !== undefined && value >= max}
                     onClick={() => updateValue(1)}
                 >
-                    <svg viewBox="0 0 12 8" aria-hidden="true">
-                        <path d="M1 7 6 1 11 7" />
-                    </svg>
+                    +
                 </button>
+            </span>
 
-                <button
-                    type="button"
-                    aria-label={`Decrease ${label}`}
-                    onClick={() => updateValue(-1)}
-                >
-                    <svg viewBox="0 0 12 8" aria-hidden="true">
-                        <path d="m1 1 5 6 5-6" />
-                    </svg>
-                </button>
+            <span className="number-stepper__buttons">
+                {/* Keep your existing desktop arrow buttons here */}
             </span>
         </div>
     );
