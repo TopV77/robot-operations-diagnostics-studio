@@ -370,8 +370,7 @@ function App() {
             compact
               ? renderJointHistoryControls(
                 selection,
-                updateSelection,
-                showLayoutToggle
+                updateSelection
               )
               : undefined
           }
