@@ -1,7 +1,11 @@
 import * as ROSLIB from 'roslib'
 
+const rosUrl = import.meta.env.PROD
+    ? `wss://${window.location.host}/ros`
+    : 'ws://192.168.64.2:9090'
+
 export const ros = new ROSLIB.Ros({
-    url: 'ws://192.168.64.2:9090',
+    url: rosUrl,
 })
 
 ros.on('connection', () => {
