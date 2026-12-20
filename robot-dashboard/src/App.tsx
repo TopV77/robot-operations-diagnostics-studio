@@ -324,7 +324,6 @@ function App() {
     selection: JointHistorySelection,
     updateSelection: (selection: JointHistorySelection) => void,
     compact = false,
-    showLayoutToggle = false
   ) => {
     const metric = getJointHistoryMetric(
       selection.metric,
