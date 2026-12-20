@@ -290,7 +290,6 @@ function App() {
   const renderJointHistoryControls = (
     selection: JointHistorySelection,
     updateSelection: (selection: JointHistorySelection) => void,
-    showLayoutToggle = false
   ) => (
     <div className="joint-history-chart__controls">
       <div className="joint-history-chart__fields-row">
