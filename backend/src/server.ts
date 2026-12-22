@@ -8,6 +8,7 @@ import {
     getLatestDiagnostics,
     getLatestDemoThresholdStatus,
     publishDemoThresholdCommand,
+    getLatestMissionState,
 } from "./ros-bridge.js";
 
 const { server } = createRobotServer({
@@ -16,6 +17,7 @@ const { server } = createRobotServer({
     getLatestTelemetry,
     getLatestDiagnostics,
     getLatestDemoThresholdStatus,
+    getLatestMissionState,
     publishDemoThresholdCommand,
 });
 

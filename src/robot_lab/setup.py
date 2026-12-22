@@ -1,4 +1,6 @@
 from setuptools import find_packages, setup
+import os
+from glob import glob
 
 package_name = "robot_lab"
 
@@ -9,6 +11,10 @@ setup(
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
+        (
+            os.path.join("share", package_name, "launch"),
+            glob("launch/*.launch.py"),
+        ),
     ],
     package_data={"": ["py.typed"]},
     install_requires=["setuptools"],
@@ -27,6 +33,7 @@ setup(
             "telemetry_publisher = robot_lab.telemetry_publisher:main",
             "telemetry_monitor = robot_lab.telemetry_monitor:main",
             "task_simulator = robot_lab.task_simulator:main",
+            "mission_simulator = robot_lab.mission_simulator:main",
         ],
     },
 )

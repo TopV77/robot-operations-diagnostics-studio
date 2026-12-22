@@ -98,6 +98,28 @@ interface DemoThresholdStatus {
   seconds_remaining: number
 }
 
+interface MissionStep {
+  id: number
+  task_id: string
+  name: string
+  status: 'COMPLETED' | 'ACTIVE' | 'PENDING'
+}
+
+interface MissionState {
+  robot_id: string
+  mission_id: string
+  mission_name: string
+  status: 'EXECUTING' | 'COMPLETED' | 'FAILED' | 'QUEUED'
+  destination: string
+  started_at: string
+  elapsed_seconds: number
+  progress: number
+  current_step: number
+  total_steps: number
+  current_action: string
+  steps: MissionStep[]
+}
+
 const DEFAULT_ALERT_THRESHOLDS: AlertThresholds = {
   temperature: 70,
   robotPowerW: 400,
@@ -132,6 +154,8 @@ function App() {
   })
   const [demoThresholdStatus, setDemoThresholdStatus] =
     useState<DemoThresholdStatus | null>(null)
+  const [mission, setMission] = useState<MissionState | null>(null)
+  const [missionClock, setMissionClock] = useState(Date.now())
   const [demoSecondsRemaining, setDemoSecondsRemaining] = useState(0)
 
   const [selectedJointIndex, setSelectedJointIndex] = useState(0)
@@ -445,6 +469,13 @@ function App() {
     return () => window.clearInterval(countdown)
   }, [demoThresholdStatus?.active])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setMissionClock(Date.now())
+    }, 1000)
+
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     console.log('Robot API effect: SETUP')
@@ -564,6 +595,10 @@ function App() {
               vibration: status.baseline.vibration,
             });
           }
+        }
+
+        if (message.type === 'mission_state') {
+          setMission(message.data as MissionState)
         }
 
       } catch (error) {
@@ -714,6 +749,26 @@ function App() {
         ? `${jointCount}/${jointCount} JOINTS NORMAL`
         : `${affectedJointCount}/${jointCount} JOINT${affectedJointCount === 1 ? "" : "S"} ${jointStatus.toUpperCase()}`;
 
+  const missionElapsedSeconds = mission?.elapsed_seconds ?? 0
+
+  const formatDuration = (seconds: number) => {
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    const remainingSeconds = seconds % 60
+
+    return [
+      hours,
+      minutes,
+      remainingSeconds,
+    ]
+      .map(value => String(value).padStart(2, '0'))
+      .join(':')
+  }
+
+  const missionStartedTime = mission
+    ? new Date(mission.started_at).toLocaleTimeString('en-GB')
+    : '--:--:--'
+
   return (
     <div className="dashboard">
       <aside className="sidebar">
@@ -747,7 +802,7 @@ function App() {
           <nav id="primary-navigation"
             className={isMobileNavOpen ? "is-open" : ""}
             aria-label="Main navigation">
-            {['Overview', 'Diagnostics', 'Telemetry', 'Settings'].map((page) => (
+            {['Overview', 'Missions', 'Tasks', 'Diagnostics', 'Telemetry', 'Settings'].map((page) => (
               <button
                 key={page}
                 className={activePage === page ? 'active' : ''}
@@ -884,6 +939,89 @@ function App() {
 
             </div>
 
+            <section className="current-task-card" aria-labelledby="current-task-title">
+              <div className="current-task-card__header">
+                <h2 id="current-task-title">CURRENT TASK</h2>
+
+                <span className={`task-status task-status--${mission?.status.toLowerCase() ?? 'pending'}`}>
+                  {mission?.status ?? 'WAITING'}
+                </span>
+              </div>
+
+              {mission ? (
+                <>
+                  <div className="current-task-card__identity">
+                    <div className="current-task-card__icon" aria-hidden="true">◇</div>
+                    <div>
+                      <h3>{mission.mission_name}</h3>
+                      <p>Mission ID: {mission.mission_id}</p>
+                    </div>
+                  </div>
+
+                  <div className="current-task-card__details">
+                    <div>
+                      <span>CURRENT ACTION</span>
+                      <strong>{mission.current_action}</strong>
+                    </div>
+                    <div>
+                      <span>DESTINATION</span>
+                      <strong>{mission.destination}</strong>
+                    </div>
+                    <div>
+                      <span>STARTED</span>
+                      <strong>{missionStartedTime}</strong>
+                    </div>
+                    <div>
+                      <span>ELAPSED</span>
+                      <strong>{formatDuration(missionElapsedSeconds)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="current-task-card__progress">
+                    <div className="current-task-card__progress-heading">
+                      <strong>Mission progress</strong>
+                      <span>
+                        Step {mission.current_step} of {mission.total_steps}
+                        {' '}
+                        <b>{mission.progress}%</b>
+                      </span>
+                    </div>
+
+                    <div className="task-progress-track">
+                      <span style={{ width: `${mission.progress}%` }} />
+                    </div>
+
+                    <ol className="task-step-list">
+                      {mission.steps.map((step) => (
+                        <li
+                          key={step.id}
+                          className={`is-${step.status === 'COMPLETED'
+                            ? 'complete'
+                            : step.status.toLowerCase()
+                            }`}                        >
+                          <span>{step.id}</span>
+                          <strong>{step.name}</strong>
+                          <em>{step.status}</em>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div className="current-task-card__footer">
+                    <span>Live mission data · ROS 2</span>
+                    <button
+                      type="button"
+                      onClick={() => setActivePage('Missions')}
+                    >
+                      View mission details →
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p>Waiting for mission data from ROS 2...</p>
+              )}
+            </section>
+
             <h2 className="metrics-section-title">Robot-level metrics</h2>
 
             <div className="overview-gauge-grid">
@@ -1015,6 +1153,59 @@ function App() {
                 </button>
               </div>
             </div>
+          </section>
+        )}
+
+        {activePage === 'Missions' && (
+          <section className="page-panel operations-page" aria-labelledby="missions-title">
+            <div className="operations-page__heading">
+              <div><h2 id="missions-title">Missions</h2><p>Monitor robot assignments and mission execution.</p></div>
+              <span className="demo-data-tag">DEMO DATA</span>
+            </div>
+            <div className="operations-summary-grid">
+              <article><span>Active missions</span><strong>1</strong></article>
+              <article><span>Queued</span><strong>2</strong></article>
+              <article><span>Completed today</span><strong>8</strong></article>
+              <article><span>Failed</span><strong>0</strong></article>
+            </div>
+            <div className="operations-table-wrap">
+              <table className="operations-table">
+                <thead><tr><th>Mission</th><th>Robot</th><th>Destination</th><th>Created</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Transport component</strong><small>M-2026-0042</small></td><td>Robot 01</td><td>Assembly Station B</td><td>14:32</td><td><span className="task-status task-status--executing">Executing</span></td></tr>
+                  <tr><td><strong>Move empty carrier</strong><small>M-2026-0043</small></td><td>Robot 01</td><td>Storage Area A</td><td>14:38</td><td><span className="task-status task-status--queued">Queued</span></td></tr>
+                  <tr><td><strong>Deliver tool set</strong><small>M-2026-0044</small></td><td>Robot 02</td><td>Workcell C</td><td>14:41</td><td><span className="task-status task-status--queued">Queued</span></td></tr>
+                  <tr><td><strong>Return container</strong><small>M-2026-0039</small></td><td>Robot 01</td><td>Storage Area B</td><td>13:55</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="operations-note">Mission records are currently illustrative. Connect the mission source in ROS/backend before using this page for operational decisions.</p>
+          </section>
+        )}
+
+        {activePage === 'Tasks' && (
+          <section className="page-panel operations-page" aria-labelledby="tasks-title">
+            <div className="operations-page__heading">
+              <div><h2 id="tasks-title">Tasks</h2><p>Inspect the actions that make up each mission.</p></div>
+              <span className="demo-data-tag">DEMO DATA</span>
+            </div>
+            <div className="task-detail-panel">
+              <div className="task-detail-panel__top"><div><span className="eyebrow">ACTIVE TASK · M-2026-0042</span><h3>Transport component</h3><p>Robot 01 · Assembly Station B</p></div><span className="task-status task-status--executing">Executing</span></div>
+              <div className="task-detail-panel__meta"><div><span>Current action</span><strong>Navigate to station B</strong></div><div><span>Elapsed time</span><strong>02:34</strong></div><div><span>Progress</span><strong>2 / 4 actions complete</strong></div></div>
+              <ol className="task-step-list task-step-list--detail">
+                <li className="is-complete"><span>1</span><strong>Navigate to pickup</strong><em>Completed · 00:42</em></li>
+                <li className="is-complete"><span>2</span><strong>Pick up component</strong><em>Completed · 00:18</em></li>
+                <li className="is-active"><span>3</span><strong>Navigate to station B</strong><em>Active · 01:34</em></li>
+                <li className="is-pending"><span>4</span><strong>Release component</strong><em>Pending</em></li>
+              </ol>
+            </div>
+            <h3 className="operations-subheading">Recent task executions</h3>
+            <div className="operations-table-wrap"><table className="operations-table"><thead><tr><th>Task</th><th>Mission</th><th>Robot</th><th>Duration</th><th>Result</th></tr></thead><tbody>
+              <tr><td><strong>Pick up component</strong></td><td>M-2026-0042</td><td>Robot 01</td><td>00:18</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
+              <tr><td><strong>Navigate to pickup</strong></td><td>M-2026-0042</td><td>Robot 01</td><td>00:42</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
+              <tr><td><strong>Move to charging area</strong></td><td>M-2026-0038</td><td>Robot 01</td><td>01:12</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
+            </tbody></table></div>
+            <p className="operations-note">Task execution data is illustrative and is not yet received from ROS.</p>
           </section>
         )}
 
@@ -1350,8 +1541,8 @@ function App() {
               <div className="telemetry-page-status__indicator">
                 <span
                   className={`telemetry-live-dot ${lastTelemetryUpdate && !telemetryIsStale
-                      ? "is-live"
-                      : "is-stale"
+                    ? "is-live"
+                    : "is-stale"
                     }`}
                   aria-hidden="true"
                 />

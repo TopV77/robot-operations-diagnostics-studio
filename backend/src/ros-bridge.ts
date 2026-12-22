@@ -65,6 +65,28 @@ export interface DemoThresholdStatus {
     seconds_remaining: number;
 }
 
+export interface MissionStep {
+    id: number;
+    task_id: string;
+    name: string;
+    status: "COMPLETED" | "ACTIVE" | "PENDING";
+}
+
+export interface MissionState {
+    robot_id: string;
+    mission_id: string;
+    mission_name: string;
+    status: "EXECUTING" | "COMPLETED";
+    destination: string;
+    started_at: string;
+    elapsed_seconds: number;
+    progress: number;
+    current_step: number;
+    total_steps: number;
+    current_action: string;
+    steps: MissionStep[];
+}
+
 export type RobotEvent =
     | {
         type: "telemetry";
@@ -77,6 +99,10 @@ export type RobotEvent =
     | {
         type: "demo_threshold_status";
         data: DemoThresholdStatus;
+    }
+    | {
+        type: "mission_state";
+        data: MissionState;
     };
 
 const ROSBRIDGE_URL =
@@ -98,6 +124,7 @@ export const ros = new Ros({
 let latestTelemetry: RobotTelemetry | null = null;
 let latestDiagnostics: RobotDiagnostics | null = null;
 let latestDemoThresholdStatus: DemoThresholdStatus | null = null;
+let latestMissionState: MissionState | null = null;
 
 const telemetryTopic = new Topic({
     ros,
@@ -120,6 +147,12 @@ const demoThresholdStatusTopic = new Topic({
 const demoThresholdCommandTopic = new Topic({
     ros,
     name: "/robot/demo_thresholds",
+    messageType: "std_msgs/msg/String",
+});
+
+const missionStateTopic = new Topic({
+    ros,
+    name: "/robot/mission_state",
     messageType: "std_msgs/msg/String",
 });
 
@@ -191,6 +224,7 @@ ros.on("close", () => {
     latestTelemetry = null;
     latestDiagnostics = null;
     latestDemoThresholdStatus = null;
+    latestMissionState = null;
 
     console.log("ROS connection closed");
 
@@ -257,6 +291,22 @@ diagnosticsTopic.subscribe((message: { data: string }) => {
     }
 });
 
+missionStateTopic.subscribe((message: { data: string }) => {
+    try {
+        const mission = JSON.parse(message.data) as MissionState;
+
+        latestMissionState = mission;
+
+        robotEvents.emit("update", {
+            type: "mission_state",
+            data: mission,
+        } satisfies RobotEvent);
+
+    } catch (error) {
+        console.error("Invalid mission state message:", error);
+    }
+});
+
 export function publishDemoThresholdCommand(
     command: Record<string, unknown>
 ): void {
@@ -274,6 +324,10 @@ export function publishDemoThresholdCommand(
 
 export function getLatestDemoThresholdStatus(): DemoThresholdStatus | null {
     return latestDemoThresholdStatus;
+}
+
+export function getLatestMissionState(): MissionState | null {
+    return latestMissionState;
 }
 
 export function getRosConnectionStatus(): boolean {

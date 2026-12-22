@@ -12,6 +12,7 @@ import type {
     RobotDiagnostics,
     RobotEvent,
     DemoThresholdStatus,
+    MissionState
 } from "./ros-bridge.js";
 
 export interface RobotServerDependencies {
@@ -21,6 +22,7 @@ export interface RobotServerDependencies {
     getLatestDiagnostics: () => RobotDiagnostics | null;
     getLatestDemoThresholdStatus: () => DemoThresholdStatus | null;
     publishDemoThresholdCommand: (command: Record<string, unknown>) => void;
+    getLatestMissionState: () => MissionState | null;
 }
 
 export function createRobotServer(
@@ -33,6 +35,7 @@ export function createRobotServer(
         getLatestDiagnostics,
         getLatestDemoThresholdStatus,
         publishDemoThresholdCommand,
+        getLatestMissionState,
     } = dependencies;
 
     const app = express();
@@ -107,6 +110,18 @@ export function createRobotServer(
         res.json(diagnostics);
     });
 
+    app.get("/api/robots/:id/mission", (req, res) => {
+        const mission = getLatestMissionState();
+
+        if (!mission || mission.robot_id !== req.params.id) {
+            return res.status(404).json({
+                error: "Robot mission not available",
+            });
+        }
+
+        res.json(mission);
+    });
+
     app.post("/api/demo-thresholds", (req, res) => {
         const command = req.body;
 
@@ -150,6 +165,15 @@ export function createRobotServer(
             socket.send(JSON.stringify({
                 type: "demo_threshold_status",
                 data: demoThresholdStatus,
+            }));
+        }
+
+        const mission = getLatestMissionState();
+
+        if (mission) {
+            socket.send(JSON.stringify({
+                type: "mission_state",
+                data: mission,
             }));
         }
 
