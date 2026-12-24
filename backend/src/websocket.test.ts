@@ -59,6 +59,11 @@ const robotServer = createRobotServer({
     getLatestDiagnostics: () => mockDiagnostics,
     getLatestDemoThresholdStatus: () => null,
     publishDemoThresholdCommand: () => { },
+    getLatestMissionState: () => null,
+    getCurrentMission: () => null,
+    getQueuedMissions: () => [],
+    getMissionHistory: () => [],
+    getTaskHistory: () => [],
 });
 
 let WS_URL = "";

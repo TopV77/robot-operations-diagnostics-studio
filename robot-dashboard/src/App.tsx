@@ -105,19 +105,38 @@ interface MissionStep {
   status: 'COMPLETED' | 'ACTIVE' | 'PENDING'
 }
 
+interface QueuedMission {
+  mission_id: string
+  mission_name: string
+  destination: string
+  status: 'QUEUED'
+}
+
 interface MissionState {
   robot_id: string
   mission_id: string
   mission_name: string
-  status: 'EXECUTING' | 'COMPLETED' | 'FAILED' | 'QUEUED'
+  status: 'EXECUTING' | 'COMPLETED'
   destination: string
   started_at: string
+  completed_at: string | null
   elapsed_seconds: number
   progress: number
   current_step: number
   total_steps: number
   current_action: string
   steps: MissionStep[]
+  queued_missions: QueuedMission[]
+}
+
+interface TaskExecution {
+  robot_id: string
+  mission_id: string
+  task_id: string
+  task_name: string
+  status: 'ACTIVE' | 'COMPLETED'
+  started_at: string | null
+  completed_at: string | null
 }
 
 const DEFAULT_ALERT_THRESHOLDS: AlertThresholds = {
@@ -155,7 +174,9 @@ function App() {
   const [demoThresholdStatus, setDemoThresholdStatus] =
     useState<DemoThresholdStatus | null>(null)
   const [mission, setMission] = useState<MissionState | null>(null)
-  const [missionClock, setMissionClock] = useState(Date.now())
+  const [completedMissions, setCompletedMissions] = useState<MissionState[]>([])
+  const [taskHistory, setTaskHistory] = useState<TaskExecution[]>([])
+
   const [demoSecondsRemaining, setDemoSecondsRemaining] = useState(0)
 
   const [selectedJointIndex, setSelectedJointIndex] = useState(0)
@@ -437,6 +458,14 @@ function App() {
       ? diagnosticHistory
       : diagnosticHistory.slice(-faultLimit)
 
+  const [missionLimit, setMissionLimit] = useState<"all" | 10 | 20 | 50>(10)
+
+  const [taskLimit, setTaskLimit] = useState<"all" | 10 | 20 | 50>(10)
+
+  const visibleTasks =
+    taskLimit === "all"
+      ? [...taskHistory].reverse()
+      : [...taskHistory].reverse().slice(0, taskLimit)
 
   const sendDemoThresholdCommand = async (
     command: Record<string, unknown>
@@ -470,11 +499,53 @@ function App() {
   }, [demoThresholdStatus?.active])
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setMissionClock(Date.now())
-    }, 1000)
+    const fetchMissionHistory = async () => {
+      try {
+        const response = await fetch(
+          '/api/robots/robot_01/missions/history'
+        )
 
-    return () => window.clearInterval(timer)
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+
+        const data: MissionState[] = await response.json()
+        setCompletedMissions(data)
+      } catch (error) {
+        console.error('Failed to fetch mission history:', error)
+      }
+    }
+
+    fetchMissionHistory()
+
+    const interval = window.setInterval(fetchMissionHistory, 10000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
+  useEffect(() => {
+    const fetchTaskHistory = async () => {
+      try {
+        const response = await fetch(
+          '/api/robots/robot_01/tasks/history'
+        )
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`)
+        }
+
+        const data: TaskExecution[] = await response.json()
+        setTaskHistory(data)
+      } catch (error) {
+        console.error('Failed to fetch task history:', error)
+      }
+    }
+
+    fetchTaskHistory()
+
+    const interval = window.setInterval(fetchTaskHistory, 10000)
+
+    return () => window.clearInterval(interval)
   }, [])
 
   useEffect(() => {
@@ -818,13 +889,6 @@ function App() {
       </aside>
 
       <main className="main-content">
-        <header>
-          <div>
-            <h1>Robot Operations</h1>
-            <p>Monitoring and diagnostics platform</p>
-          </div>
-          <span>ROBOT 01</span>
-        </header>
 
         {activePage === 'Overview' && (
           <section className="page-panel">
@@ -942,20 +1006,22 @@ function App() {
             <section className="current-task-card" aria-labelledby="current-task-title">
               <div className="current-task-card__header">
                 <h2 id="current-task-title">CURRENT TASK</h2>
-
-                <span className={`task-status task-status--${mission?.status.toLowerCase() ?? 'pending'}`}>
-                  {mission?.status ?? 'WAITING'}
-                </span>
               </div>
 
               {mission ? (
                 <>
                   <div className="current-task-card__identity">
-                    <div className="current-task-card__icon" aria-hidden="true">◇</div>
-                    <div>
-                      <h3>{mission.mission_name}</h3>
-                      <p>Mission ID: {mission.mission_id}</p>
+                    <div className="current-task-card__identity-main">
+                      <div className="current-task-card__icon" aria-hidden="true">◇</div>
+                      <div>
+                        <h3>{mission.mission_name}</h3>
+                        <p>Mission ID: {mission.mission_id}</p>
+                      </div>
                     </div>
+
+                    <span className={`task-status task-status--${mission.status.toLowerCase()}`}>
+                      {mission.status}
+                    </span>
                   </div>
 
                   <div className="current-task-card__details">
@@ -1022,86 +1088,89 @@ function App() {
               )}
             </section>
 
-            <h2 className="metrics-section-title">Robot-level metrics</h2>
+            <section className="metrics-group-card">
+              <h2 className="metrics-section-title">Robot-level metrics</h2>
 
-            <div className="overview-gauge-grid">
-              <GaugeCard
-                title="Temperature"
-                value={lastTelemetryUpdate === null ? null : telemetry.temperature}
-                unit="°C"
-                max={100}
-                decimals={1}
-                warningAt={70}
-                criticalAt={85}
-              />
+              <div className="overview-gauge-grid">
+                <GaugeCard
+                  title="Temperature"
+                  value={lastTelemetryUpdate === null ? null : telemetry.temperature}
+                  unit="°C"
+                  max={100}
+                  decimals={1}
+                  warningAt={70}
+                  criticalAt={85}
+                />
 
-              <GaugeCard
-                title="Robot Power"
-                value={lastTelemetryUpdate === null ? null : telemetry.robotPowerW}
-                unit="W"
-                max={robotPowerGaugeMaxW}
-                decimals={0}
-                warningAt={400}
-                criticalAt={550}
-              />
+                <GaugeCard
+                  title="Robot Power"
+                  value={lastTelemetryUpdate === null ? null : telemetry.robotPowerW}
+                  unit="W"
+                  max={robotPowerGaugeMaxW}
+                  decimals={0}
+                  warningAt={400}
+                  criticalAt={550}
+                />
 
-              <GaugeCard
-                title="Vibration"
-                value={lastTelemetryUpdate === null ? null : telemetry.vibration}
-                unit="mm/s"
-                max={4}
-                decimals={2}
-                warningAt={1.12}
-                criticalAt={2.8}
-              />
-            </div>
+                <GaugeCard
+                  title="Vibration"
+                  value={lastTelemetryUpdate === null ? null : telemetry.vibration}
+                  unit="mm/s"
+                  max={4}
+                  decimals={2}
+                  warningAt={1.12}
+                  criticalAt={2.8}
+                />
+              </div>
+            </section>
 
-            <h2 className="metrics-section-title">Joint-level metrics</h2>
+            <section className="metrics-group-card">
+              <h2 className="metrics-section-title">Joint-level metrics</h2>
 
-            <div className="joint-gauge-header">
-              <JointSelector
-                selectedJointIndex={selectedJointIndex}
-                onSelectJoint={setSelectedJointIndex}
-              />
-            </div>
+              <div className="joint-gauge-header">
+                <JointSelector
+                  selectedJointIndex={selectedJointIndex}
+                  onSelectJoint={setSelectedJointIndex}
+                />
+              </div>
 
-            <div className="overview-gauge-grid">
-              <GaugeCard
-                title="Temperature"
-                value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.temperature}
-                unit="°C"
-                max={100}
-                decimals={1}
-                warningAt={70}
-                criticalAt={85}
-              />
+              <div className="overview-gauge-grid">
+                <GaugeCard
+                  title="Temperature"
+                  value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.temperature}
+                  unit="°C"
+                  max={100}
+                  decimals={1}
+                  warningAt={70}
+                  criticalAt={85}
+                />
 
-              <GaugeCard
-                title="Current"
-                value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.current}
-                unit="A"
-                max={2}
-                decimals={1}
-                warningAt={1.4}
-                criticalAt={1.8}
-              />
+                <GaugeCard
+                  title="Current"
+                  value={lastTelemetryUpdate === null || !selectedJoint ? null : selectedJoint.current}
+                  unit="A"
+                  max={2}
+                  decimals={1}
+                  warningAt={1.4}
+                  criticalAt={1.8}
+                />
 
-              <GaugeCard
-                title="Torque"
-                value={lastTelemetryUpdate === null || !selectedJoint ? null : Math.abs(selectedJoint.torque)}
-                unit="Nm"
-                max={jointTorqueGaugeMaxNm}
-                decimals={1}
-                warningAt={jointTorqueWarningNm}
-                criticalAt={jointTorqueCriticalNm}
-              />
-            </div>
-
-            <h2 className="metrics-section-title diagnostics-section-title">
-              Diagnostics
-            </h2>
+                <GaugeCard
+                  title="Torque"
+                  value={lastTelemetryUpdate === null || !selectedJoint ? null : Math.abs(selectedJoint.torque)}
+                  unit="Nm"
+                  max={jointTorqueGaugeMaxNm}
+                  decimals={1}
+                  warningAt={jointTorqueWarningNm}
+                  criticalAt={jointTorqueCriticalNm}
+                />
+              </div>
+            </section>
 
             <div className="diagnostics-card">
+              <h2 className="metrics-section-title diagnostics-section-title">
+                Diagnostics
+              </h2>
               <h3>
                 <span className={`diagnostic-badge ${diagnostics.status.toLowerCase()}`}>
                   {diagnostics.status}
@@ -1156,56 +1225,318 @@ function App() {
           </section>
         )}
 
-        {activePage === 'Missions' && (
-          <section className="page-panel operations-page" aria-labelledby="missions-title">
-            <div className="operations-page__heading">
-              <div><h2 id="missions-title">Missions</h2><p>Monitor robot assignments and mission execution.</p></div>
-              <span className="demo-data-tag">DEMO DATA</span>
-            </div>
-            <div className="operations-summary-grid">
-              <article><span>Active missions</span><strong>1</strong></article>
-              <article><span>Queued</span><strong>2</strong></article>
-              <article><span>Completed today</span><strong>8</strong></article>
-              <article><span>Failed</span><strong>0</strong></article>
-            </div>
-            <div className="operations-table-wrap">
-              <table className="operations-table">
-                <thead><tr><th>Mission</th><th>Robot</th><th>Destination</th><th>Created</th><th>Status</th></tr></thead>
-                <tbody>
-                  <tr><td><strong>Transport component</strong><small>M-2026-0042</small></td><td>Robot 01</td><td>Assembly Station B</td><td>14:32</td><td><span className="task-status task-status--executing">Executing</span></td></tr>
-                  <tr><td><strong>Move empty carrier</strong><small>M-2026-0043</small></td><td>Robot 01</td><td>Storage Area A</td><td>14:38</td><td><span className="task-status task-status--queued">Queued</span></td></tr>
-                  <tr><td><strong>Deliver tool set</strong><small>M-2026-0044</small></td><td>Robot 02</td><td>Workcell C</td><td>14:41</td><td><span className="task-status task-status--queued">Queued</span></td></tr>
-                  <tr><td><strong>Return container</strong><small>M-2026-0039</small></td><td>Robot 01</td><td>Storage Area B</td><td>13:55</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="operations-note">Mission records are currently illustrative. Connect the mission source in ROS/backend before using this page for operational decisions.</p>
-          </section>
-        )}
+        {activePage === 'Missions' && (() => {
+          const queuedMissions = mission?.queued_missions ?? []
+          const activeMissions = mission?.status === 'EXECUTING' ? [mission] : []
+
+          const today = new Date().toLocaleDateString('en-CA')
+
+          const completedToday = completedMissions.filter((item) => {
+            if (!item.completed_at) return false
+            return new Date(item.completed_at).toLocaleDateString('en-CA') === today
+          })
+
+          const missionRows = [
+            ...activeMissions,
+            ...queuedMissions,
+            ...completedMissions,
+          ]
+
+          const uniqueMissions = Array.from(
+            new Map(missionRows.map((item) => [item.mission_id, item])).values()
+          ).sort((a, b) => {
+            const dateA = 'started_at' in a
+              ? new Date(a.completed_at ?? a.started_at).getTime()
+              : 0
+            const dateB = 'started_at' in b
+              ? new Date(b.completed_at ?? b.started_at).getTime()
+              : 0
+            return dateB - dateA
+          })
+
+          const visibleMissions =
+            missionLimit === "all"
+              ? uniqueMissions
+              : uniqueMissions.slice(0, missionLimit)
+
+          return (
+            <section className="page-panel operations-page" aria-labelledby="missions-title">
+              <div className="operations-page__heading operations-page__heading--centered">
+                <div>
+                  <h2 id="missions-title">Missions</h2>
+                </div>
+                <div className="fault-limit-control">
+                  <span>Show</span>
+                  <MetricSelector
+                    className="metric-selector--compact"
+                    value={String(missionLimit)}
+                    onChange={(value) =>
+                      setMissionLimit(
+                        value === "all" ? "all" : (Number(value) as 10 | 20 | 50)
+                      )
+                    }
+                    options={[
+                      { value: "10", label: "10" },
+                      { value: "20", label: "20" },
+                      { value: "50", label: "50" },
+                      { value: "all", label: "All" },
+                    ]}
+                  />
+                  <span>latest missions</span>
+                </div>
+              </div>
+
+              <div className="operations-summary-grid">
+                <article>
+                  <span>Active missions</span>
+                  <strong>{activeMissions.length}</strong>
+                </article>
+                <article>
+                  <span>Queued</span>
+                  <strong>{queuedMissions.length}</strong>
+                </article>
+                <article>
+                  <span>Completed today</span>
+                  <strong>{completedToday.length}</strong>
+                </article>
+                <article>
+                  <span>Failed</span>
+                  <strong>—</strong>
+                </article>
+              </div>
+
+              <div className="operations-table-wrap">
+                <table className="operations-table">
+                  <thead>
+                    <tr>
+                      <th>Mission</th>
+                      <th>Robot</th>
+                      <th>Destination</th>
+                      <th>Created</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {uniqueMissions.length === 0 ? (
+                      <tr>
+                        <td colSpan={5}>No mission records available.</td>
+                      </tr>
+                    ) : (
+                      visibleMissions.map((item) => {
+                        const isQueued = item.status === 'QUEUED'
+                        const isActive = item.status === 'EXECUTING'
+                        const timestamp = 'started_at' in item ? item.started_at : null
+
+                        return (
+                          <tr key={item.mission_id}>
+                            <td>
+                              <strong>{item.mission_name}</strong>
+                              <small>{item.mission_id}</small>
+                            </td>
+                            <td>
+                              {'robot_id' in item
+                                ? (item.robot_id === 'robot_01' ? 'Robot 01' : item.robot_id)
+                                : 'Robot 01'}
+                            </td>
+                            <td>{item.destination}</td>
+                            <td>
+                              {timestamp
+                                ? new Date(timestamp).toLocaleTimeString('en-GB', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                                : '—'}
+                            </td>
+                            <td>
+                              <span className={`task-status ${isActive
+                                ? 'task-status--executing'
+                                : isQueued
+                                  ? 'task-status--queued'
+                                  : 'task-status--complete'
+                                }`}>
+                                {isActive ? 'Executing' : isQueued ? 'Queued' : 'Completed'}
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <p className="operations-note">
+                Live mission state and completed mission history from the ROS2 backend.
+                Failed mission tracking is not currently implemented.
+              </p>
+            </section>
+          )
+        })()}
+
 
         {activePage === 'Tasks' && (
           <section className="page-panel operations-page" aria-labelledby="tasks-title">
             <div className="operations-page__heading">
-              <div><h2 id="tasks-title">Tasks</h2><p>Inspect the actions that make up each mission.</p></div>
-              <span className="demo-data-tag">DEMO DATA</span>
+              <div>
+                <h2 id="tasks-title">Tasks</h2>
+              </div>
             </div>
-            <div className="task-detail-panel">
-              <div className="task-detail-panel__top"><div><span className="eyebrow">ACTIVE TASK · M-2026-0042</span><h3>Transport component</h3><p>Robot 01 · Assembly Station B</p></div><span className="task-status task-status--executing">Executing</span></div>
-              <div className="task-detail-panel__meta"><div><span>Current action</span><strong>Navigate to station B</strong></div><div><span>Elapsed time</span><strong>02:34</strong></div><div><span>Progress</span><strong>2 / 4 actions complete</strong></div></div>
-              <ol className="task-step-list task-step-list--detail">
-                <li className="is-complete"><span>1</span><strong>Navigate to pickup</strong><em>Completed · 00:42</em></li>
-                <li className="is-complete"><span>2</span><strong>Pick up component</strong><em>Completed · 00:18</em></li>
-                <li className="is-active"><span>3</span><strong>Navigate to station B</strong><em>Active · 01:34</em></li>
-                <li className="is-pending"><span>4</span><strong>Release component</strong><em>Pending</em></li>
-              </ol>
+
+            {mission ? (
+              <div className="task-detail-panel">
+                <div className="task-detail-panel__top">
+                  <div>
+                    <span className="eyebrow">
+                      ACTIVE MISSION · {mission.mission_id}
+                    </span>
+                    <h3>{mission.mission_name}</h3>
+                    <p>
+                      {mission.robot_id === 'robot_01' ? 'Robot 01' : mission.robot_id}
+                      {' · '}{mission.destination}
+                    </p>
+                  </div>
+                  <span className="task-status task-status--executing">
+                    {mission.status}
+                  </span>
+                </div>
+
+                <div className="task-detail-panel__meta">
+                  <div>
+                    <span>Current action</span>
+                    <strong>{mission.current_action}</strong>
+                  </div>
+                  <div>
+                    <span>Elapsed time</span>
+                    <strong>
+                      {Math.floor(mission.elapsed_seconds / 60)
+                        .toString().padStart(2, '0')}:
+                      {(mission.elapsed_seconds % 60)
+                        .toString().padStart(2, '0')}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>Progress</span>
+                    <strong>{mission.progress}%</strong>
+                  </div>
+                </div>
+
+                <div className="task-progress-track">
+                  <div
+                    className="task-progress-fill"
+                    style={{ width: `${mission.progress}%` }}
+                  />
+                </div>
+
+                <ol className="task-step-list task-step-list--detail">
+                  {mission.steps.map((step) => (
+                    <li
+                      key={step.task_id}
+                      className={
+                        step.status === 'COMPLETED'
+                          ? 'is-complete'
+                          : step.status === 'ACTIVE'
+                            ? 'is-active'
+                            : 'is-pending'
+                      }
+                    >
+                      <span>{step.id}</span>
+                      <strong>{step.name}</strong>
+                      <em>
+                        {step.status === 'COMPLETED'
+                          ? 'Completed'
+                          : step.status === 'ACTIVE'
+                            ? 'Active'
+                            : 'Pending'}
+                      </em>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              <p>Waiting for active mission data from ROS 2...</p>
+            )}
+
+            <div className="fault-history-header">
+              <h3 className="operations-subheading">Recent task executions</h3>
+
+              <div className="fault-limit-control">
+                <span>Show</span>
+                <MetricSelector
+                  className="metric-selector--compact"
+                  value={String(taskLimit)}
+                  onChange={(value) =>
+                    setTaskLimit(
+                      value === "all" ? "all" : (Number(value) as 10 | 20 | 50)
+                    )
+                  }
+                  options={[
+                    { value: "10", label: "10" },
+                    { value: "20", label: "20" },
+                    { value: "50", label: "50" },
+                    { value: "all", label: "All" },
+                  ]}
+                />
+                <span>latest tasks</span>
+              </div>
             </div>
-            <h3 className="operations-subheading">Recent task executions</h3>
-            <div className="operations-table-wrap"><table className="operations-table"><thead><tr><th>Task</th><th>Mission</th><th>Robot</th><th>Duration</th><th>Result</th></tr></thead><tbody>
-              <tr><td><strong>Pick up component</strong></td><td>M-2026-0042</td><td>Robot 01</td><td>00:18</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
-              <tr><td><strong>Navigate to pickup</strong></td><td>M-2026-0042</td><td>Robot 01</td><td>00:42</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
-              <tr><td><strong>Move to charging area</strong></td><td>M-2026-0038</td><td>Robot 01</td><td>01:12</td><td><span className="task-status task-status--complete">Completed</span></td></tr>
-            </tbody></table></div>
-            <p className="operations-note">Task execution data is illustrative and is not yet received from ROS.</p>
+
+            <div className="operations-table-wrap">
+              <table className="operations-table">
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>Mission</th>
+                    <th>Robot</th>
+                    <th>Duration</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {taskHistory.length === 0 ? (
+                    <tr>
+                      <td colSpan={5}>No completed task executions available.</td>
+                    </tr>
+                  ) : (
+                    visibleTasks.map((task) => {
+                      const duration =
+                        task.started_at && task.completed_at
+                          ? Math.max(
+                            0,
+                            Math.round(
+                              (new Date(task.completed_at).getTime() -
+                                new Date(task.started_at).getTime()) / 1000
+                            )
+                          )
+                          : null
+
+                      return (
+                        <tr key={`${task.mission_id}-${task.task_id}`}>
+                          <td><strong>{task.task_name}</strong></td>
+                          <td>{task.mission_id}</td>
+                          <td>
+                            {task.robot_id === 'robot_01'
+                              ? 'Robot 01'
+                              : task.robot_id}
+                          </td>
+                          <td>
+                            {duration === null
+                              ? '—'
+                              : `${Math.floor(duration / 60)
+                                .toString().padStart(2, '0')}:${(duration % 60)
+                                  .toString().padStart(2, '0')}`}
+                          </td>
+                          <td>
+                            <span className="task-status task-status--complete">
+                              Completed
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
 
@@ -1661,64 +1992,6 @@ function App() {
               <p className="settings-saved" role="status">
                 Settings are saved automatically in this browser. They only affect ROS demo diagnostics after you apply them.
               </p>
-              <p>Set the warning levels shown in this dashboard.</p>
-
-              <div className="settings-list">
-                <label className="setting-row">
-                  <span>
-                    <strong>Temperature warning</strong>
-                    <small>Temperature in degrees Celsius</small>
-                  </span>
-                  <span className="setting-input">
-                    <NumberStepper
-                      label="Temperature warning"
-                      value={alertThresholds.temperature}
-                      step={1}
-                      onChange={(temperature) =>
-                        setAlertThresholds({ ...alertThresholds, temperature })
-                      }
-                    />
-                    <span className="setting-input__unit">°C</span>
-                  </span>
-                </label>
-
-                <label className="setting-row">
-                  <span>
-                    <strong>Robot power warning</strong>
-                    <small>Robot electrical power in watts</small>
-                  </span>
-                  <span className="setting-input">
-                    <NumberStepper
-                      label="Robot power warning"
-                      value={alertThresholds.robotPowerW}
-                      max={1000}
-                      step={1}
-                      onChange={(robotPowerW) =>
-                        setAlertThresholds({ ...alertThresholds, robotPowerW })
-                      }
-                    />
-                    <span className="setting-input__unit">W</span>
-                  </span>
-                </label>
-
-                <label className="setting-row">
-                  <span>
-                    <strong>Vibration warning</strong>
-                    <small>Vibration level in mm/s</small>
-                  </span>
-                  <span className="setting-input">
-                    <NumberStepper
-                      label="Vibration warning"
-                      value={alertThresholds.vibration}
-                      step={0.01}
-                      onChange={(vibration) =>
-                        setAlertThresholds({ ...alertThresholds, vibration })
-                      }
-                    />
-                    <span className="setting-input__unit">mm/s</span>
-                  </span>
-                </label>
-              </div>
 
               <section
                 className="demo-threshold-controls"
@@ -1751,6 +2024,62 @@ function App() {
                       : 'Waiting for ROS monitor status.'}
                 </div>
 
+                <div className="settings-list">
+                  <label className="setting-row">
+                    <span>
+                      <strong>Temperature warning</strong>
+                      <small>Temperature in degrees Celsius</small>
+                    </span>
+                    <span className="setting-input">
+                      <NumberStepper
+                        label="Temperature warning"
+                        value={alertThresholds.temperature}
+                        step={1}
+                        onChange={(temperature) =>
+                          setAlertThresholds({ ...alertThresholds, temperature })
+                        }
+                      />
+                      <span className="setting-input__unit">°C</span>
+                    </span>
+                  </label>
+
+                  <label className="setting-row">
+                    <span>
+                      <strong>Robot power warning</strong>
+                      <small>Robot electrical power in watts</small>
+                    </span>
+                    <span className="setting-input">
+                      <NumberStepper
+                        label="Robot power warning"
+                        value={alertThresholds.robotPowerW}
+                        max={1000}
+                        step={1}
+                        onChange={(robotPowerW) =>
+                          setAlertThresholds({ ...alertThresholds, robotPowerW })
+                        }
+                      />
+                      <span className="setting-input__unit">W</span>
+                    </span>
+                  </label>
+
+                  <label className="setting-row">
+                    <span>
+                      <strong>Vibration warning</strong>
+                      <small>Vibration level in mm/s</small>
+                    </span>
+                    <span className="setting-input">
+                      <NumberStepper
+                        label="Vibration warning"
+                        value={alertThresholds.vibration}
+                        step={0.01}
+                        onChange={(vibration) =>
+                          setAlertThresholds({ ...alertThresholds, vibration })
+                        }
+                      />
+                      <span className="setting-input__unit">mm/s</span>
+                    </span>
+                  </label>
+                </div>
                 <div className="demo-threshold-actions">
                   <button
                     type="button"

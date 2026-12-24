@@ -72,6 +72,13 @@ export interface MissionStep {
     status: "COMPLETED" | "ACTIVE" | "PENDING";
 }
 
+export interface QueuedMission {
+    mission_id: string;
+    mission_name: string;
+    destination: string;
+    status: "QUEUED";
+}
+
 export interface MissionState {
     robot_id: string;
     mission_id: string;
@@ -79,12 +86,14 @@ export interface MissionState {
     status: "EXECUTING" | "COMPLETED";
     destination: string;
     started_at: string;
+    completed_at: string | null;
     elapsed_seconds: number;
     progress: number;
     current_step: number;
     total_steps: number;
     current_action: string;
     steps: MissionStep[];
+    queued_missions: QueuedMission[];
 }
 
 export type RobotEvent =

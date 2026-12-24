@@ -174,6 +174,25 @@ class RobotMissionSimulator(Node):
             f"Started {self.mission_id}: " f"{self.current_mission['name']}"
         )
 
+    def get_queued_missions(self):
+        queued_missions = []
+
+        for offset in range(1, 4):
+            mission_index = (self.mission_index + offset) % len(self.missions)
+
+            mission_template = self.missions[mission_index]
+
+            queued_missions.append(
+                {
+                    "mission_id": (f"M-2026-{self.mission_number + offset:04d}"),
+                    "mission_name": mission_template["name"],
+                    "destination": mission_template["destination"],
+                    "status": "QUEUED",
+                }
+            )
+
+        return queued_missions
+
     def publish_mission_state(self):
 
         elapsed = (self.get_clock().now() - self.mission_started).nanoseconds / 1e9
@@ -232,6 +251,10 @@ class RobotMissionSimulator(Node):
             "total_steps": len(self.current_mission["steps"]),
             "current_action": current_action,
             "steps": steps,
+            "completed_at": (
+                datetime.now(timezone.utc).isoformat() if completed else None
+            ),
+            "queued_missions": self.get_queued_missions(),
         }
 
         message = String()
@@ -244,7 +267,6 @@ class RobotMissionSimulator(Node):
             f"{state['status']} | {progress}%"
         )
 
-        # Start the next mission after publishing the completed state.
         if completed:
             self.mission_number += 1
             self.mission_index = (self.mission_index + 1) % len(self.missions)

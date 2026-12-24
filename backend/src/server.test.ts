@@ -1,9 +1,9 @@
-
 import { before, after, describe, it } from "node:test";
 import assert from "node:assert/strict";
-
 import { EventEmitter } from "node:events";
 import { createRobotServer } from "./app.js";
+import type { MissionState } from "./ros-bridge.js";
+import type { TaskExecution } from "./mission-store.js";
 
 const robotEvents = new EventEmitter();
 
@@ -46,6 +46,53 @@ const mockDiagnostics = {
     receivedAt: new Date().toISOString(),
 };
 
+const mockMission: MissionState = {
+    robot_id: "robot_01",
+    mission_id: "M-2026-0086",
+    mission_name: "Transport component",
+    status: "EXECUTING",
+    destination: "Assembly Station B",
+    started_at: "2026-12-22T02:18:33.904081+00:00",
+    completed_at: null,
+    elapsed_seconds: 6,
+    progress: 23,
+    current_step: 1,
+    total_steps: 4,
+    current_action: "Navigate to pickup",
+    steps: [
+        {
+            id: 1,
+            task_id: "T-001",
+            name: "Navigate to pickup",
+            status: "ACTIVE",
+        },
+    ],
+    queued_missions: [
+        {
+            mission_id: "M-2026-0087",
+            mission_name: "Move empty carrier",
+            destination: "Storage Area A",
+            status: "QUEUED",
+        },
+    ],
+};
+
+const mockQueuedMissions = mockMission.queued_missions;
+
+const mockMissionHistory: MissionState[] = [];
+
+const mockTaskHistory: TaskExecution[] = [
+    {
+        robot_id: "robot_01",
+        mission_id: "M-2026-0085",
+        task_id: "T-001",
+        task_name: "Navigate to pickup",
+        status: "COMPLETED",
+        started_at: "2026-12-22T02:10:00.000Z",
+        completed_at: "2026-12-22T02:10:08.000Z",
+    },
+];
+
 const robotServer = createRobotServer({
     robotEvents,
     getRosConnectionStatus: () => true,
@@ -53,6 +100,12 @@ const robotServer = createRobotServer({
     getLatestDiagnostics: () => mockDiagnostics,
     getLatestDemoThresholdStatus: () => null,
     publishDemoThresholdCommand: () => { },
+
+    getCurrentMission: () => mockMission,
+    getQueuedMissions: () => mockQueuedMissions,
+    getMissionHistory: () => mockMissionHistory,
+    getTaskHistory: () => mockTaskHistory,
+    getLatestMissionState: () => mockMission,
 });
 
 let API_URL = "";
@@ -150,5 +203,52 @@ describe("Robot REST API", () => {
         );
 
         assert.equal(response.status, 404);
+    });
+
+    it("returns the current mission for robot_01", async () => {
+        const response = await fetch(
+            `${API_URL}/robots/robot_01/mission`
+        );
+        const data = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.equal(data.mission_id, "M-2026-0086");
+        assert.equal(data.status, "EXECUTING");
+        assert.equal(data.destination, "Assembly Station B");
+    });
+
+    it("returns the queued missions for robot_01", async () => {
+        const response = await fetch(
+            `${API_URL}/robots/robot_01/missions/queue`
+        );
+        const data = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.ok(Array.isArray(data));
+        assert.equal(data.length, 1);
+        assert.equal(data[0].mission_id, "M-2026-0087");
+    });
+
+    it("returns mission history for robot_01", async () => {
+        const response = await fetch(
+            `${API_URL}/robots/robot_01/missions/history`
+        );
+        const data = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.ok(Array.isArray(data));
+    });
+
+    it("returns task history for robot_01", async () => {
+        const response = await fetch(
+            `${API_URL}/robots/robot_01/tasks/history`
+        );
+        const data = await response.json();
+
+        assert.equal(response.status, 200);
+        assert.ok(Array.isArray(data));
+        assert.equal(data.length, 1);
+        assert.equal(data[0].task_id, "T-001");
+        assert.equal(data[0].status, "COMPLETED");
     });
 });

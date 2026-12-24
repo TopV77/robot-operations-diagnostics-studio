@@ -12,8 +12,11 @@ import type {
     RobotDiagnostics,
     RobotEvent,
     DemoThresholdStatus,
-    MissionState
+    MissionState,
+    QueuedMission,
 } from "./ros-bridge.js";
+
+import type { TaskExecution } from "./mission-store.js";
 
 export interface RobotServerDependencies {
     robotEvents: EventEmitter;
@@ -22,6 +25,10 @@ export interface RobotServerDependencies {
     getLatestDiagnostics: () => RobotDiagnostics | null;
     getLatestDemoThresholdStatus: () => DemoThresholdStatus | null;
     publishDemoThresholdCommand: (command: Record<string, unknown>) => void;
+    getCurrentMission: () => MissionState | null;
+    getQueuedMissions: () => QueuedMission[];
+    getMissionHistory: () => MissionState[];
+    getTaskHistory: () => TaskExecution[];
     getLatestMissionState: () => MissionState | null;
 }
 
@@ -35,6 +42,10 @@ export function createRobotServer(
         getLatestDiagnostics,
         getLatestDemoThresholdStatus,
         publishDemoThresholdCommand,
+        getCurrentMission,
+        getQueuedMissions,
+        getMissionHistory,
+        getTaskHistory,
         getLatestMissionState,
     } = dependencies;
 
@@ -111,15 +122,51 @@ export function createRobotServer(
     });
 
     app.get("/api/robots/:id/mission", (req, res) => {
-        const mission = getLatestMissionState();
+        const mission = getCurrentMission();
 
         if (!mission || mission.robot_id !== req.params.id) {
             return res.status(404).json({
-                error: "Robot mission not available",
+                error: "Current mission not available",
             });
         }
 
         res.json(mission);
+    });
+
+    app.get("/api/robots/:id/missions/queue", (req, res) => {
+        const latestMission = getLatestMissionState();
+
+        if (!latestMission || latestMission.robot_id !== req.params.id) {
+            return res.status(404).json({
+                error: "Robot mission data not available",
+            });
+        }
+
+        res.json(getQueuedMissions());
+    });
+
+    app.get("/api/robots/:id/missions/history", (req, res) => {
+        const latestMission = getLatestMissionState();
+
+        if (!latestMission || latestMission.robot_id !== req.params.id) {
+            return res.status(404).json({
+                error: "Robot mission data not available",
+            });
+        }
+
+        res.json(getMissionHistory());
+    });
+
+    app.get("/api/robots/:id/tasks/history", (req, res) => {
+        const latestMission = getLatestMissionState();
+
+        if (!latestMission || latestMission.robot_id !== req.params.id) {
+            return res.status(404).json({
+                error: "Robot task data not available",
+            });
+        }
+
+        res.json(getTaskHistory());
     });
 
     app.post("/api/demo-thresholds", (req, res) => {
